@@ -3,7 +3,7 @@
 // Le texte est découpé par message et chaque message est analysé en
 // parallèle : un événement par annonce, jamais fusionnés, et rapide.
 const ALLOWED_ORIGIN = "https://sudomarc.github.io";
-const MODEL = "z-ai/glm-5.3-flash";
+const MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 const MAX_TEXT = 8000;
 const MAX_MESSAGES = 12;
 
@@ -29,6 +29,7 @@ async function extractOne(env, system, message) {
       model: MODEL,
       temperature: 0,
       max_tokens: 500,
+      chat_template_kwargs: { enable_thinking: false },
       messages: [
         { role: "system", content: system },
         { role: "user", content: message },
