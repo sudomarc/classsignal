@@ -30,7 +30,8 @@ function toISODate(year, month, day) {
 /**
  * Resolve the timestamp date from a WhatsApp message header.
  * ClassSignal's documented yearless format is MM/DD; if the year is omitted,
- * choose the most recent valid occurrence that is not after fallbackDate.
+ * choose the valid occurrence closest to fallbackDate (the year is omitted
+ * by the documented export format, so this is necessarily an inference).
  */
 export function messageDateFromHeader(message, fallbackDate) {
   if (typeof message !== "string" || typeof fallbackDate !== "string") return null;
@@ -56,8 +57,13 @@ export function messageDateFromHeader(message, fallbackDate) {
     .map(year => toISODate(year, month, day))
     .sort();
 
-  const latestPast = candidates.filter(date => date <= fallbackDate).at(-1);
-  return latestPast || candidates[0] || null;
+  if (!candidates.length) return null;
+  const referenceTime = reference.getTime();
+  candidates.sort((a, b) =>
+    Math.abs(Date.parse(a + "T00:00:00Z") - referenceTime)
+    - Math.abs(Date.parse(b + "T00:00:00Z") - referenceTime)
+  );
+  return candidates[0];
 }
 
 /** Build a strict prompt whose relative-date reference is this message's timestamp. */
