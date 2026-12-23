@@ -48,4 +48,6 @@ test("the AI prompt uses the message timestamp, not the current date, for relati
   const prompt = buildMessagePrompt("[12/22, 19:42] Délégué: contrôle demain", "2026-12-23");
   assert.match(prompt, /Date de publication du message : 2026-12-22/);
   assert.match(prompt, /jamais par rapport à la date actuelle/);
+  assert.match(prompt, /prochaine occurrence strictement après le message/);
+  assert.match(prompt, /confidence = medium/);
 });
