@@ -219,7 +219,7 @@ function aiToCandidate(e, text, index) {
 }
 
 // Résultat : { events, source: "ai" | "local", error?, dropped? }
-async function extractEventsAI(text, { endpoint, fetchImpl = globalThis.fetch, timeoutMs = 8000 } = {}) {
+async function extractEventsAI(text, { endpoint, fetchImpl = globalThis.fetch, timeoutMs = 20000 } = {}) {
   const local = error => ({ events: extractEvents(text), source: "local", ...(error ? { error } : {}) });
   if (!endpoint || typeof fetchImpl !== "function") return local();
 
