@@ -193,7 +193,7 @@ function validateAiEvent(e, text) {
   if (typeof e.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return null;
   const d = new Date(e.date + "T12:00:00");
   if (isNaN(d) || iso(d) !== e.date) return null;          // 2026-02-30 refusé
-  if (e.time != null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time)) return null;
+  if (e.time != null && (typeof e.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time))) return null;
   if (e.place != null && typeof e.place !== "string") return null;
   if (e.subject != null && typeof e.subject !== "string") return null;
   if (!AI_CONFIDENCE.includes(e.confidence)) return null;
