@@ -71,7 +71,8 @@ export function buildMessagePrompt(message, today) {
   const messageDate = messageDateFromHeader(message, today) || today;
   return [
     "Tu extrais les événements datés distincts contenus dans CET unique message d'annonce de classe en français.",
-    "Date de publication du message : " + messageDate + " (Africa/Conakry). Résous « demain », « aujourd'hui », « lundi prochain » et les jours de semaine par rapport à cette date, jamais par rapport à la date actuelle si un horodatage est présent.",
+    "Date de publication du message : " + messageDate + " (Africa/Conakry). Résous les dates relatives par rapport à cette date, jamais par rapport à la date actuelle si un horodatage est présent.",
+    "Règles : « demain » = lendemain ; « aujourd'hui » = même jour ; un jour de semaine seul = prochaine occurrence strictement après le message ; « jour prochain » = occurrence dans la semaine suivant cette prochaine occurrence. Si la formulation reste ambiguë, confidence = medium.",
     'Réponds UNIQUEMENT avec un objet JSON : {"events":[{"title":string,"date":"AAAA-MM-JJ","time":"HH:MM"|null,"place":string|null,"subject":string|null,"source_sentence":string,"confidence":"high"|"medium"|"low"}]}',
     "Chaque source_sentence doit être copiée mot pour mot depuis le corps de CE message, sans l'en-tête WhatsApp.",
     "Ne fusionne jamais des annonces différentes. N'invente aucun événement.",
