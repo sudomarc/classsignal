@@ -117,7 +117,7 @@ test("buildICS keeps the exact source sentence in the event description", () => 
 
 /* ---------- Sécurité : texte collé jamais interprété comme HTML (issue #4) ---------- */
 
-const { escHtml, renderPendingCards, renderCalendar } = require("../app.js");
+const { escHtml, renderPendingCards, renderCalendar, validateAiEvent } = require("../app.js");
 
 const PAYLOAD = `<img src=x onerror="alert(1)"><script>alert(2)</script>`;
 const hostile = (over = {}) => ({
@@ -184,4 +184,22 @@ test("only the card being corrected shows its edit form", () => {
 test("the edit form is hidden by default (no editingId)", () => {
   const html = renderPendingCards([hostile({ id: "a" })], [], TODAY);
   assert.ok(html.includes('<div class="edit" hidden>'), html);
+});
+
+
+/* ---------- Validation stricte du schéma IA ---------- */
+
+test("validateAiEvent rejects non-string time values", () => {
+  const text = "Contrôle de physique lundi 28 à 10h";
+  const candidate = {
+    title: "Contrôle de physique",
+    date: "2026-12-28",
+    time: new String("10:00"),
+    place: null,
+    subject: "Physique",
+    source_sentence: text,
+    confidence: "high",
+  };
+  assert.equal(validateAiEvent(candidate, text), null);
+  assert.ok(validateAiEvent({ ...candidate, time: "10:00" }, text));
 });
