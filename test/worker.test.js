@@ -24,10 +24,11 @@ test("keeps continuation lines attached to their WhatsApp message", async () => 
   assert.ok(messages[0].includes("à 10h en salle A2"));
 });
 
-test("resolves a yearless timestamp to the most recent past date across New Year", async () => {
+test("resolves yearless timestamps to the closest valid date across New Year", async () => {
   const { messageDateFromHeader } = await import("../worker/message-parser.mjs");
   assert.equal(messageDateFromHeader("[12/22, 19:42] Délégué: demain", "2027-01-02"), "2026-12-22");
-  assert.equal(messageDateFromHeader("[01/02, 19:42] Délégué: demain", "2026-12-23"), "2026-01-02");
+  assert.equal(messageDateFromHeader("[01/02, 19:42] Délégué: demain", "2026-12-23"), "2027-01-02");
+  assert.equal(messageDateFromHeader("[12/24, 21:30] Mamadou: demain", "2026-12-23"), "2026-12-24");
 });
 
 test("uses an explicit timestamp year when present", async () => {
