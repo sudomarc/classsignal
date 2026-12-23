@@ -1,3 +1,5 @@
+import { splitMessages, buildMessagePrompt } from "./message-parser.mjs";
+
 // Proxy IA ClassSignal — la clé Nvidia reste dans le secret du Worker,
 // jamais dans le navigateur. Contrat : POST { text } -> { events: [...] }
 // Le texte est découpé par message et chaque message est analysé en
@@ -16,10 +18,6 @@ function cors(origin) {
   };
 }
 
-function splitMessages(text) {
-  const parts = text.split(/\n(?=\[\d{1,2}:\d{2})/).map(s => s.trim()).filter(Boolean);
-  return (parts.length ? parts : [text.trim()]).slice(0, MAX_MESSAGES);
-}
 
 async function extractOne(env, system, message) {
   const res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
@@ -59,25 +57,20 @@ export default {
     let text;
     try {
       const body = await request.json();
-      text = typeof body.text === "string" ? body.text.slice(0, MAX_TEXT) : "";
+      text = typeof body.text === "string" ? body.text : "";
     } catch {
       return new Response(JSON.stringify({ error: "JSON invalide" }), { status: 400, headers: cors(origin) });
     }
+    if (text.length > MAX_TEXT) return new Response(JSON.stringify({ error: "texte trop long" }), { status: 413, headers: cors(origin) });
     if (!text.trim()) return new Response(JSON.stringify({ events: [] }), { headers: cors(origin) });
 
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Conakry" }).format(new Date());
-    const system = [
-      "Tu extrais l'événement daté d'UNE annonce de classe en français.",
-      `Aujourd'hui : ${today} (Africa/Conakry). Résous les dates relatives (demain, lundi prochain) par rapport à cette date.`,
-      "Réponds UNIQUEMENT avec un objet JSON : {\"events\":[{\"title\":string,\"date\":\"AAAA-MM-JJ\",\"time\":\"HH:MM\"|null,\"place\":string|null,\"subject\":string|null,\"source_sentence\":string,\"confidence\":\"high\"|\"medium\"|\"low\"}]}",
-      "source_sentence doit être copiée mot pour mot depuis le message, sans l'en-tête [heure, date] auteur.",
-      "Si le message corrige une date (ex. pas lundi 29, c'est mardi 30), ne garde que la date corrigée.",
-      "Si le message ne contient aucun événement daté, renvoie {\"events\":[]}. N'invente rien.",
-      "Aucun texte hors du JSON.",
-    ].join("\n");
-
     const messages = splitMessages(text);
-    const perMessage = await Promise.all(messages.map(m => extractOne(env, system, m).catch(() => [])));
+    if (messages.length > MAX_MESSAGES) return new Response(JSON.stringify({ error: "trop de messages" }), { status: 413, headers: cors(origin) });
+    const perMessage = await Promise.all(messages.map(message => {
+      const system = buildMessagePrompt(message, today);
+      return extractOne(env, system, message).catch(() => []);
+    }));
     const events = perMessage.flat().slice(0, 30);
     if (!events.length) return new Response(JSON.stringify({ error: "aucun événement extrait" }), { status: 502, headers: cors(origin) });
     return new Response(JSON.stringify({ events }), { headers: cors(origin) });
