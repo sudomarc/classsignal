@@ -1,7 +1,7 @@
 // Proxy IA ClassSignal — la clé Nvidia reste dans le secret du Worker,
 // jamais dans le navigateur. Contrat : POST { text } -> { events: [...] }
 const ALLOWED_ORIGIN = "https://sudomarc.github.io";
-const MODEL = "meta/llama-3.1-8b-instruct";
+const MODEL = "z-ai/glm-5.3-flash";
 const MAX_TEXT = 8000;
 
 function cors(origin) {
