@@ -37,6 +37,8 @@ export default {
       "Réponds UNIQUEMENT avec un objet JSON : {\"events\":[{\"title\":string,\"date\":\"AAAA-MM-JJ\",\"time\":\"HH:MM\"|null,\"place\":string|null,\"subject\":string|null,\"source_sentence\":string,\"confidence\":\"high\"|\"medium\"|\"low\"}]}",
       "source_sentence doit être copiée mot pour mot depuis le texte, sans modification.",
       "N'invente aucun événement. Si une annonce corrige une date précédente, ne garde que la date corrigée.",
+      "IMPORTANT : un événement par annonce distincte. Ne fusionne JAMAIS plusieurs annonces en un seul événement. S'il y a 4 annonces datées, renvoie 4 événements (moins les corrections fusionnées).",
+      "Chaque source_sentence vient d'un seul message, jamais de plusieurs messages collés.",
       "Aucun texte hors du JSON.",
     ].join("\n");
 
@@ -46,7 +48,7 @@ export default {
       body: JSON.stringify({
         model: MODEL,
         temperature: 0,
-        max_tokens: 1200,
+        max_tokens: 2000,
         messages: [
           { role: "system", content: system },
           { role: "user", content: text },
