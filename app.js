@@ -62,11 +62,13 @@ function nextWeekday(from, weekday) {
 function resolveDate(text, msgDate) {
   const t = " " + text.toLowerCase() + " ";
   // Date explicite : « jeudi 7 janvier » ou « 7 janvier »
-  let m = t.match(/(?:(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+)?(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)/);
+  let m = t.match(/(?:(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)[, ]+)?(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\b|\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})\b);
   if (m) {
+    const month = m[3] || m[4];
+    const day = +(m[2] || m[5]);
     let year = msgDate.getFullYear();
-    let d = new Date(year, MONTHS[m[3]], +m[2]);
-    if (d < addDays(msgDate, -30)) d = new Date(year+1, MONTHS[m[3]], +m[2]); // janvier annoncé en décembre
+    let d = new Date(year, MONTHS[month], day);
+    if (d < addDays(msgDate, -30)) d = new Date(year+1, MONTHS[month], day); // dates announced near year-end
     return { date: iso(d), resolution: `Date recognized → ${fmtDate(iso(d))}` };
   }
   // « lundi 21 » : jour du mois, mois du message (ou suivant si déjà passé)
