@@ -149,7 +149,7 @@ function extractEvents(text) {
 
     // Correction d'une annonce précédente : remplace la date du candidat visé.
     if (/correction/i.test(t)) {
-      const m = t.match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})[^\d]+pas\s+(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})/i);
+      const m = t.match(/(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})[^\d]+(?:not|pas)\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})/i);
       const { subject } = guessTitleAndSubject(t);
       // Rattachement strict : même matière si la correction en nomme une,
       // sinon seulement un contrôle si le message parle d'un contrôle.
