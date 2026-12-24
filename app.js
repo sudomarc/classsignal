@@ -104,7 +104,7 @@ function resolveDate(text, msgDate) {
 }
 
 function extractTime(text) {
-  const m = text.match(/\b(?:at\s*)?(\d{1,2})(?::([0-5]\d)|h([0-5]\d)?)\s*(am|pm)?\b/i);
+  const m = text.match(/\b(?:at\s*)?(\d{1,2})(?::([0-5]\d)|h([0-5]\d)?|(?=\s*(?:am|pm)\b))\s*(am|pm)?\b/i);
   if (!m) return null;
   let hour = +m[1];
   if (m[4]) {
