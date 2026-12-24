@@ -72,7 +72,7 @@ function resolveDate(text, msgDate) {
     return { date: iso(d), resolution: `Date recognized → ${fmtDate(iso(d))}` };
   }
   // « lundi 21 » : jour du mois, mois du message (ou suivant si déjà passé)
-  m = t.match(/(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)[, ]+(\d{1,2})(?!\d|h)/);
+  m = t.match(/(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)[, ]+(\d{1,2})(?!\d|h|:)/);
   if (m) {
     let d = new Date(msgDate.getFullYear(), msgDate.getMonth(), +m[2]);
     if (d < addDays(msgDate, -7)) d = new Date(msgDate.getFullYear(), msgDate.getMonth()+1, +m[2]);
@@ -116,7 +116,7 @@ function extractTime(text) {
 }
 
 function guessTitleAndSubject(text) {
-  const english = text.match(/\\b(algebra|maths?|mathematics|physics|chemistry|biology|english|history|geography)\\s+(test|exam|quiz|class|lecture)\\b/i);
+  const english = text.match(/\b(algebra|maths?|mathematics|physics|chemistry|biology|english|history|geography)\s+(test|exam|quiz|class|lecture)\b/i);
   if (english) return { title: `${cap(english[1])} ${english[2].toLowerCase()}`, subject: cap(english[1]) };
   const rules = [
     [/contrôle d['’]([a-zà-ÿ]+)/i,      s => [`Contrôle d'${s}`, cap(s)]],
