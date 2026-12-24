@@ -22,7 +22,9 @@ const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 function fmtDate(isoDate) {
-  const d = new Date(isoDate + "T00:00:00Z");
+  const timestamp = Date.parse(isoDate + "T00:00:00Z");
+  if (!Number.isFinite(timestamp)) return "Invalid date";
+  const d = new Date(timestamp);
   return new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
 }
 
