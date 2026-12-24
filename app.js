@@ -23,7 +23,7 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 function fmtDate(isoDate) {
   const d = new Date(isoDate + "T12:00:00");
-  return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
 }
 
 /* ---------- Parsing des messages WhatsApp ---------- */
@@ -76,14 +76,14 @@ function resolveDate(text, msgDate) {
   m = t.match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+prochain/);
   if (m) {
     const d = addDays(nextWeekday(msgDate, WEEKDAYS[m[1]]), 7);
-    return { date: iso(d), resolution: `${m[1]} prochain → ${fmtDate(iso(d))} (à confirmer)`, ambiguous: true };
+    return { date: iso(d), resolution: `${m[1]} (next occurrence) → ${fmtDate(iso(d))} (please confirm)`, ambiguous: true };
   }
   if (/\bdemain\b/.test(t)) {
     const d = addDays(msgDate, 1);
-    return { date: iso(d), resolution: `demain → ${fmtDate(iso(d))}` };
+    return { date: iso(d), resolution: `tomorrow → ${fmtDate(iso(d))}` };
   }
   if (/\baujourd'hui\b/.test(t)) {
-    return { date: iso(msgDate), resolution: `aujourd'hui → ${fmtDate(iso(msgDate))}` };
+    return { date: iso(msgDate), resolution: `today → ${fmtDate(iso(msgDate))}` };
   }
   // Jour de semaine seul : « vendredi 23h59 », « samedi 10h »
   m = t.match(/\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/);
@@ -149,7 +149,7 @@ function extractEvents(text) {
           oldLabel: `${m[1]} ${m[3]}`, newLabel: `${m[1]} ${m[2]}`,
           source_sentence: t, author: msg.author
         };
-        target.resolution = `correction : ${m[1]} ${m[3]} → ${m[1]} ${m[2]} (${fmtDate(resolved.date)})`;
+        target.resolution = `Correction applied: ${m[1]} ${m[3]} → ${m[1]} ${m[2]} (${fmtDate(resolved.date)})`;
         target.confidence = "high";
         continue;
       }
@@ -164,7 +164,7 @@ function extractEvents(text) {
       title,
       date: resolved.date,
       time: extractTime(t),
-      place: place ? "Salle " + place.toUpperCase() : null,
+      place: place ? "Room " + place.toUpperCase() : null,
       subject,
       source_sentence: t,               // copiée mot pour mot du message
       confidence: resolved.ambiguous ? "medium" : "high",
@@ -213,7 +213,7 @@ function aiToCandidate(e, text, index) {
     source_sentence: e.source_sentence,
     confidence: e.confidence,
     type: /annul/i.test(e.source_sentence) ? "cancellation" : "event",
-    resolution: "extrait par l'IA — à vérifier",
+    resolution: "Extracted by AI — please review",
     author: msg ? msg.author : "Inconnu",
   };
 }
@@ -259,14 +259,14 @@ async function extractEventsAI(text, { endpoint, fetchImpl = globalThis.fetch, t
 function verifyEvent(ev, confirmed, pending, today = new Date()) {
   const flags = [];
   const todayIso = iso(today);
-  if (ev.date < todayIso) flags.push({ kind: "past", label: "Date passée — à vérifier" });
-  if (!ev.time) flags.push({ kind: "allday", label: "Heure manquante — journée entière" });
+  if (ev.date < todayIso) flags.push({ kind: "past", label: "Past date — please review" });
+  if (!ev.time) flags.push({ kind: "allday", label: "No time found — shown as an all-day event" });
   const dup = confirmed.some(c => c.title.toLowerCase() === ev.title.toLowerCase() && c.date === ev.date);
-  if (dup) flags.push({ kind: "duplicate", label: "Doublon probable — déjà confirmé" });
+  if (dup) flags.push({ kind: "duplicate", label: "Possible duplicate — already confirmed" });
   const conflict = ev.time && confirmed.concat(pending.filter(p => p.id !== ev.id))
     .some(c => c.date === ev.date && c.time === ev.time && c.title.toLowerCase() !== ev.title.toLowerCase());
-  if (conflict) flags.push({ kind: "conflict", label: "Conflit — même créneau qu'un autre événement" });
-  if (ev.confidence === "medium") flags.push({ kind: "ambiguous", label: "Date relative ambiguë — vérifie le calcul" });
+  if (conflict) flags.push({ kind: "conflict", label: "Schedule conflict — same time as another event" });
+  if (ev.confidence === "medium") flags.push({ kind: "ambiguous", label: "Ambiguous relative date — check the suggested date" });
   return flags;
 }
 
@@ -285,29 +285,29 @@ function renderPendingCards(pending, confirmed, today = new Date(), editingId = 
     return `<article class="card" data-id="${escHtml(ev.id)}">
       <div class="card-top">
         <h3>${escHtml(ev.title)}</h3>
-        ${ev.type === "cancellation" ? '<span class="badge badge-cancel">Annulation</span>' : ""}
-        ${ev.correction ? '<span class="badge badge-correction">Correction détectée</span>' : ""}
+        ${ev.type === "cancellation" ? '<span class="badge badge-cancel">Cancellation</span>' : ""}
+        ${ev.correction ? '<span class="badge badge-correction">Correction detected</span>' : ""}
       </div>
       <p class="when">${ev.correction
           ? `<s>${escHtml(fmtDate(ev.correction.oldDate))}</s> → <strong>${escHtml(fmtDate(ev.date))}</strong>`
           : `<strong>${escHtml(fmtDate(ev.date))}</strong>`}
-        ${ev.time ? " · " + escHtml(ev.time.replace(":", "h")) : " · journée entière"}
+        ${ev.time ? " · " + escHtml(ev.time) : " · All day"}
         ${ev.place ? " · " + escHtml(ev.place) : ""}
         ${ev.subject ? " · " + escHtml(ev.subject) : ""}</p>
       <p class="resolution">${escHtml(ev.resolution)}</p>
       ${flags.map(f => `<p class="flag flag-${escHtml(f.kind)}">⚠ ${escHtml(f.label)}</p>`).join("")}
-      <blockquote>« ${escHtml(ev.source_sentence)} »<cite>— ${escHtml(ev.author)}</cite></blockquote>
-      ${ev.correction ? `<blockquote class="correction-src">« ${escHtml(ev.correction.source_sentence)} »<cite>— ${escHtml(ev.correction.author)}</cite></blockquote>` : ""}
+      <blockquote>“${escHtml(ev.source_sentence)}”<cite>— ${escHtml(ev.author)}</cite></blockquote>
+      ${ev.correction ? `<blockquote class="correction-src">“${escHtml(ev.correction.source_sentence)}”<cite>— ${escHtml(ev.correction.author)}</cite></blockquote>` : ""}
       <div class="edit"${ev.id === editingId ? "" : " hidden"}>
-        <label>Titre <input name="title" value="${escHtml(ev.title)}"></label>
+        <label>Title <input name="title" value="${escHtml(ev.title)}"></label>
         <label>Date <input name="date" type="date" value="${escHtml(ev.date)}"></label>
-        <label>Heure <input name="time" type="time" value="${escHtml(ev.time || "")}"></label>
-        <button class="btn btn-ghost" data-action="save">Enregistrer</button>
+        <label>Time <input name="time" type="time" value="${escHtml(ev.time || "")}"></label>
+        <button class="btn btn-ghost" data-action="save">Save changes</button>
       </div>
       <div class="actions">
-        <button class="btn btn-primary" data-action="confirm">Confirmer</button>
-        <button class="btn btn-ghost" data-action="edit">Corriger</button>
-        <button class="btn btn-ghost btn-danger" data-action="reject">Rejeter</button>
+        <button class="btn btn-primary" data-action="confirm">Confirm</button>
+        <button class="btn btn-ghost" data-action="edit">Edit</button>
+        <button class="btn btn-ghost btn-danger" data-action="reject">Dismiss</button>
       </div>
     </article>`;
   }).join("");
@@ -322,7 +322,7 @@ function renderCalendar(confirmed) {
         <div class="day"><h4>${escHtml(fmtDate(day))}</h4>
         ${evs.map(ev => `<p class="cal-ev">${ev.time ? escHtml(ev.time.replace(":", "h")) : "Journée entière"} — ${ev.type === "cancellation" ? "Annulé : " : ""}${escHtml(ev.title)}${ev.place ? " · " + escHtml(ev.place) : ""}</p>`).join("")}
         </div>`).join("")
-    : '<p class="empty">Aucun événement confirmé pour le moment.</p>';
+    : '<p class="empty">No confirmed events yet.</p>';
 }
 
 /* ---------- Export .ics (issue #3) ----------
@@ -361,14 +361,14 @@ function alarmLines(ev) {
   if (!ev.time) return [];
   const morning = ev.time >= "06:00" && ev.time < "12:00";
   const trigger = morning ? `TRIGGER;VALUE=DATE-TIME:${ev.date.replace(/-/g, "")}T060000Z` : "TRIGGER:-PT1H";
-  return ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Rappel ClassSignal", trigger, "END:VALARM"];
+  return ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:ClassSignal reminder", trigger, "END:VALARM"];
 }
 
 function buildICS(events) {
   const esc = s => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;")
     .replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
   const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ClassSignal//ForgeHacks//FR", ...ICS_VTIMEZONE];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ClassSignal//ForgeHacks//EN", ...ICS_VTIMEZONE];
   events.forEach((ev, i) => {
     lines.push("BEGIN:VEVENT", `UID:classsignal-${i}-${ev.date}@classsignal`, `DTSTAMP:${stamp}`);
     if (ev.time) {
@@ -379,9 +379,9 @@ function buildICS(events) {
     } else {
       lines.push(`DTSTART;VALUE=DATE:${ev.date.replace(/-/g, "")}`);
     }
-    lines.push(`SUMMARY:${esc(ev.type === "cancellation" ? "Annulé : " + ev.title : ev.title)}`);
+    lines.push(`SUMMARY:${esc(ev.type === "cancellation" ? "Cancelled: " + ev.title : ev.title)}`);
     if (ev.place) lines.push(`LOCATION:${esc(ev.place)}`);
-    lines.push(`DESCRIPTION:${esc("Source WhatsApp (" + ev.author + ") : « " + ev.source_sentence + " »")}`);
+    lines.push(`DESCRIPTION:${esc("WhatsApp source (" + ev.author + "): “" + ev.source_sentence + "”")}`);
     lines.push(...alarmLines(ev));
     lines.push("END:VEVENT");
   });
@@ -408,15 +408,15 @@ if (typeof document !== "undefined") {
   async function analyze() {
     const run = ++analysisRun;
     const endpoint = window.CLASSSIGNAL_AI_ENDPOINT || null;
-    $("#result-msg").textContent = endpoint ? "Analyse IA en cours…" : "Analyse locale…";
+    $("#result-msg").textContent = endpoint ? "AI analysis in progress…" : "Running local analysis…";
     const res = await extractEventsAI($("#input").value, { endpoint });
     if (run !== analysisRun) return;
     pending = res.events;
-    const how = res.source === "ai" ? "extraction IA"
-      : endpoint ? "IA indisponible, analyse locale" : "analyse locale";
+    const how = res.source === "ai" ? "AI extraction"
+      : endpoint ? "AI unavailable; used local analysis" : "local analysis";
     $("#result-msg").textContent = pending.length
-      ? `${pending.length} événement(s) candidat(s) (${how}) — vérifie chaque source, puis confirme en un tap.`
-      : "Aucun événement détecté. Colle des messages avec des dates (ex. « contrôle lundi 21 »).";
+      ? `${pending.length} candidate event${pending.length === 1 ? "" : "s"} (${how}). Review each source message, then confirm the events you want to keep.`
+      : "No events found. Make sure your messages include a date (for example, “contrôle lundi 21”).";
     render();
   }
 
@@ -434,7 +434,7 @@ if (typeof document !== "undefined") {
         ev.title = card.querySelector("[name=title]").value.trim() || ev.title;
         ev.date = card.querySelector("[name=date]").value || ev.date;
         ev.time = card.querySelector("[name=time]").value || null;
-        ev.resolution = "corrigé manuellement par l'étudiant";
+        ev.resolution = "Manually edited";
         editingId = null;
       }
       render();
