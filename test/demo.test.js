@@ -15,7 +15,7 @@ test("the demo has 6 messages, all dated on or after today", () => {
 });
 
 test("the demo shows a correction that moves the algebra test to Monday 28 December", () => {
-  const algebra = demoEvents().find(e => e.title === "Contrôle d'algèbre");
+  const algebra = demoEvents().find(e => e.title === "Algebra test");
   assert.ok(algebra, "contrôle d'algèbre détecté");
   assert.equal(algebra.date, "2026-12-28");
   assert.ok(algebra.correction, "correction détectée");
@@ -23,8 +23,8 @@ test("the demo shows a correction that moves the algebra test to Monday 28 Decem
 
 test("the demo shows a real time conflict (same slot, different events)", () => {
   const events = demoEvents();
-  const algebra = events.find(e => e.title === "Contrôle d'algèbre");
-  const maths = events.find(e => e.title === "Cours de maths");
+  const algebra = events.find(e => e.title === "Algebra test");
+  const maths = events.find(e => e.title === "Maths class");
   assert.ok(maths, "cours de maths détecté");
   assert.equal(maths.date, algebra.date);
   assert.equal(maths.time, algebra.time);

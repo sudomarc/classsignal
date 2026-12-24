@@ -78,7 +78,7 @@ test("an all-day event gets no reminder", () => {
 /* ---------- Format RFC 5545 ---------- */
 
 test("every physical line is at most 75 octets", () => {
-  const long = "Source WhatsApp (Délégué) : « " + "très long message ".repeat(20) + "»";
+  const long = "WhatsApp source (Délégué): “" + "very long message ".repeat(20) + "”";
   const ics = buildICS([ev({ source_sentence: long })]);
   for (const line of ics.split("\r\n")) {
     assert.ok(new TextEncoder().encode(line).length <= 75, line);
@@ -89,8 +89,8 @@ test("folded description unfolds back to the exact source sentence", () => {
   const sentence = "Évaluation d'anglais, 40 minutes; tout ce qu'on a vu depuis le début, à l'amphi";
   const [e] = events(buildICS([ev({ source_sentence: sentence })]));
   const desc = e.find(l => l.startsWith("DESCRIPTION:"));
-  assert.equal(desc, "DESCRIPTION:Source WhatsApp (Délégué) : « " +
-    sentence.replace(/[,;]/g, m => "\\" + m) + " »");
+  assert.equal(desc, "DESCRIPTION:WhatsApp source (Délégué): “" +
+    sentence.replace(/[,;]/g, m => "\\" + m) + "”");
 });
 
 test("each event has a unique UID", () => {
