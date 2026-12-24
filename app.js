@@ -62,7 +62,7 @@ function nextWeekday(from, weekday) {
 function resolveDate(text, msgDate) {
   const t = " " + text.toLowerCase() + " ";
   // Date explicite : « jeudi 7 janvier » ou « 7 janvier »
-  let m = t.match(/(?:(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)[, ]+)?(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\b|\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})\b);
+  let m = t.match(/(?:(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)[, ]+)?(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\b|\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})\b/);
   if (m) {
     const month = m[3] || m[4];
     const day = +(m[2] || m[5]);
