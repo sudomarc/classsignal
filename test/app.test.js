@@ -110,7 +110,7 @@ test("buildICS keeps the exact source sentence in the event description", () => 
   const [ev] = extractEvents("[12/18, 19:45] Sara: on rend le TP d'algo vendredi 23h59 sur la plateforme");
   const ics = buildICS([ev]).replace(/\r\n[ \t]/g, ""); // dépliage RFC 5545 (lignes pliées à 75 octets)
   assert.ok(
-    ics.includes("DESCRIPTION:Source WhatsApp (Sara) : « on rend le TP d'algo vendredi 23h59 sur la plateforme »"),
+    ics.includes("DESCRIPTION:WhatsApp source (Sara): “on rend le TP d'algo vendredi 23h59 sur la plateforme”"),
     ics
   );
 });
