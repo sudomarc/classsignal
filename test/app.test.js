@@ -203,3 +203,28 @@ test("validateAiEvent rejects non-string time values", () => {
   assert.equal(validateAiEvent(candidate, text), null);
   assert.ok(validateAiEvent({ ...candidate, time: "10:00" }, text));
 });
+
+
+/* ---------- English interface ---------- */
+
+test("dates are formatted in English regardless of the machine locale", () => {
+  assert.equal(fmtDate("2026-12-25"), "Friday, December 25, 2026");
+});
+
+test("pending cards use English action labels and all-day wording", () => {
+  const html = renderPendingCards([hostile({ time: null, resolution: "Extracted by AI — please review" })], [], TODAY);
+  assert.match(html, />Cancellation</);
+  assert.match(html, />Title</);
+  assert.match(html, />Time</);
+  assert.match(html, />Confirm</);
+  assert.match(html, />Edit</);
+  assert.match(html, />Dismiss</);
+  assert.match(html, /All day/);
+  assert.match(html, /Extracted by AI/);
+});
+
+test("calendar empty state and event details are in English", () => {
+  assert.match(renderCalendar([]), /No confirmed events yet/);
+  const html = renderCalendar([hostile({ title: "Maths class", time: "10:00", type: "cancellation" })]);
+  assert.match(html, /10:00 — Cancelled: Maths class/);
+});
