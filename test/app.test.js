@@ -214,8 +214,8 @@ test("dates are formatted in English regardless of the machine locale", () => {
 test("pending cards use English action labels and all-day wording", () => {
   const html = renderPendingCards([hostile({ type: "cancellation", time: null, resolution: "Extracted by AI — please review" })], [], TODAY);
   assert.match(html, />Cancellation</);
-  assert.match(html, />Title</);
-  assert.match(html, />Time</);
+  assert.match(html, /Title <input/);
+  assert.match(html, /Time <input/);
   assert.match(html, />Confirm</);
   assert.match(html, />Edit</);
   assert.match(html, />Dismiss</);
