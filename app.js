@@ -116,7 +116,7 @@ function extractTime(text) {
 }
 
 function guessTitleAndSubject(text) {
-  const assignment = text.match(/\\b(?:submit|hand in|turn in)\\s+(?:the\\s+)?([a-z ]+?)\\s+(assignment|homework|project)\\b/i);
+  const assignment = text.match(/\b(?:submit|hand in|turn in)\s+(?:the\s+)?([a-z ]+?)\s+(assignment|homework|project)\b/i);
   if (assignment) return { title: `${cap(assignment[1].trim())} ${assignment[2].toLowerCase()}`, subject: null };
   const english = text.match(/\b(algebra|maths?|mathematics|physics|chemistry|biology|english|history|geography)\s+(test|exam|quiz|class|lecture)\b/i);
   if (english) return { title: `${cap(english[1])} ${english[2].toLowerCase()}`, subject: cap(english[1]) };
