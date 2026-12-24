@@ -240,3 +240,14 @@ test("local fallback recognizes English relative dates, month-first dates, and 1
   assert.equal(explicit.date, "2027-01-07");
   assert.equal(explicit.time, "14:00");
 });
+
+
+test("the built-in demo is in English and its date correction is applied", () => {
+  assert.match(DEMO_MESSAGES, /Good evening everyone/);
+  const events = extractEvents(DEMO_MESSAGES);
+  assert.equal(events.length, 5);
+  const algebra = events.find(event => event.title === "Algebra test");
+  assert.ok(algebra);
+  assert.equal(algebra.date, "2026-12-28");
+  assert.equal(events.find(event => event.title === "Algorithms assignment").date, "2026-12-25");
+});
