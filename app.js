@@ -11,12 +11,16 @@ const DEMO_MESSAGES = `[12/22, 19:42] Délégué: Bonsoir à tous, contrôle d'a
 [12/23, 09:03] Délégué: Correction : le contrôle d'algèbre c'est lundi 28, pas lundi 4. Désolé pour la confusion
 [12/24, 21:30] Mamadou: cours de maths lundi 28 à 10h en salle A2, on reprend le chapitre 4`;
 
-const WEEKDAYS = { dimanche:0, lundi:1, mardi:2, mercredi:3, jeudi:4, vendredi:5, samedi:6 };
-const MONTHS = { janvier:0, février:1, fevrier:1, mars:2, avril:3, mai:4, juin:5,
-  juillet:6, août:7, aout:7, septembre:8, octobre:9, novembre:10, décembre:11, decembre:11 };
-const MONTH_NAMES = ["janvier","février","mars","avril","mai","juin","juillet",
-  "août","septembre","octobre","novembre","décembre"];
-const DAY_NAMES = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+const WEEKDAYS = {
+  sunday:0, monday:1, tuesday:2, wednesday:3, thursday:4, friday:5, saturday:6,
+  dimanche:0, lundi:1, mardi:2, mercredi:3, jeudi:4, vendredi:5, samedi:6
+};
+const MONTHS = {
+  january:0, february:1, march:2, april:3, may:4, june:5, july:6, august:7,
+  september:8, october:9, november:10, december:11,
+  janvier:0, février:1, fevrier:1, mars:2, avril:3, mai:4, juin:5,
+  juillet:6, août:7, aout:7, septembre:8, octobre:9, novembre:10, décembre:11, decembre:11
+};
 
 const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -41,7 +45,7 @@ function parseMessages(text, referenceYear = 2026) {
     } else if (line.trim() && messages.length) {
       messages[messages.length-1].text += " " + line.trim(); // message multiligne
     } else if (line.trim()) {
-      messages.push({ date: new Date(), author: "Inconnu", text: line.trim() });
+      messages.push({ date: new Date(), author: "Unknown", text: line.trim() });
     }
   }
   return messages;
@@ -58,7 +62,7 @@ function nextWeekday(from, weekday) {
 function resolveDate(text, msgDate) {
   const t = " " + text.toLowerCase() + " ";
   // Date explicite : « jeudi 7 janvier » ou « 7 janvier »
-  let m = t.match(/(?:(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+)?(\d{1,2})\s+(janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)/);
+  let m = t.match(/(?:(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+)?(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)/);
   if (m) {
     let year = msgDate.getFullYear();
     let d = new Date(year, MONTHS[m[3]], +m[2]);
@@ -66,29 +70,30 @@ function resolveDate(text, msgDate) {
     return { date: iso(d), resolution: `Date recognized → ${fmtDate(iso(d))}` };
   }
   // « lundi 21 » : jour du mois, mois du message (ou suivant si déjà passé)
-  m = t.match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})(?!\d|h)/);
+  m = t.match(/(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)[, ]+(\d{1,2})(?!\d|h)/);
   if (m) {
     let d = new Date(msgDate.getFullYear(), msgDate.getMonth(), +m[2]);
     if (d < addDays(msgDate, -7)) d = new Date(msgDate.getFullYear(), msgDate.getMonth()+1, +m[2]);
-    return { date: iso(d), resolution: `${m[0].trim()} → ${fmtDate(iso(d))}` };
+    return { date: iso(d), resolution: `Date recognized → ${fmtDate(iso(d))}` };
   }
   // « lundi prochain » : ambigu en français — on prend le lundi de la semaine
   // suivante et on le signale (confiance moyenne). C'est exactement le cas
   // que la correction « lundi 21, pas lundi 28 » vient ensuite réparer.
-  m = t.match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+prochain/);
+  m = t.match(/\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b|\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+prochain\b/);
   if (m) {
-    const d = addDays(nextWeekday(msgDate, WEEKDAYS[m[1]]), 7);
+    const weekday = m[1] || m[2];
+    const d = addDays(nextWeekday(msgDate, WEEKDAYS[weekday]), 7);
     return { date: iso(d), resolution: `Next matching weekday → ${fmtDate(iso(d))} (please confirm)`, ambiguous: true };
   }
-  if (/\bdemain\b/.test(t)) {
+  if (/\b(?:demain|tomorrow)\b/.test(t)) {
     const d = addDays(msgDate, 1);
     return { date: iso(d), resolution: `tomorrow → ${fmtDate(iso(d))}` };
   }
-  if (/\baujourd'hui\b/.test(t)) {
+  if (/\b(?:aujourd'hui|today)\b/.test(t)) {
     return { date: iso(msgDate), resolution: `today → ${fmtDate(iso(msgDate))}` };
   }
   // Jour de semaine seul : « vendredi 23h59 », « samedi 10h »
-  m = t.match(/\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/);
+  m = t.match(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/);
   if (m) {
     const d = nextWeekday(msgDate, WEEKDAYS[m[1]]);
     return { date: iso(d), resolution: `Next matching weekday → ${fmtDate(iso(d))}` };
@@ -97,9 +102,15 @@ function resolveDate(text, msgDate) {
 }
 
 function extractTime(text) {
-  const m = text.match(/\b(\d{1,2})h(\d{2})?\b/);
+  const m = text.match(/\b(?:at\s*)?(\d{1,2})(?::([0-5]\d)|h([0-5]\d)?)\s*(am|pm)?\b/i);
   if (!m) return null;
-  return `${pad(+m[1])}:${m[2] || "00"}`;
+  let hour = +m[1];
+  if (m[4]) {
+    if (hour < 1 || hour > 12) return null;
+    if (m[4].toLowerCase() === "pm" && hour !== 12) hour += 12;
+    if (m[4].toLowerCase() === "am" && hour === 12) hour = 0;
+  }
+  return `${pad(hour)}:${m[2] || m[3] || "00"}`;
 }
 
 function guessTitleAndSubject(text) {
@@ -160,7 +171,7 @@ function extractEvents(text) {
     const resolved = resolveDate(t, msg.date);
     if (!resolved) continue; // pas de date = pas d'événement candidat
     const { title, subject } = guessTitleAndSubject(t);
-    const place = (t.match(/salle\s+([A-Za-z]\d+|\w+)/i) || [])[1];
+    const place = (t.match(/(?:salle|room)\s+([A-Za-z]\d+|\w+)/i) || [])[1];
     candidates.push({
       id: "c" + candidates.length + "-" + Date.now().toString(36),
       title,
@@ -170,7 +181,7 @@ function extractEvents(text) {
       subject,
       source_sentence: t,               // copiée mot pour mot du message
       confidence: resolved.ambiguous ? "medium" : "high",
-      type: /annul/i.test(t) ? "cancellation" : "event",
+      type: /annul|cancel/i.test(t) ? "cancellation" : "event",
       resolution: resolved.resolution,
       author: msg.author
     });
@@ -214,9 +225,9 @@ function aiToCandidate(e, text, index) {
     subject: e.subject ? e.subject.trim() : null,
     source_sentence: e.source_sentence,
     confidence: e.confidence,
-    type: /annul/i.test(e.source_sentence) ? "cancellation" : "event",
+    type: /annul|cancel/i.test(e.source_sentence) ? "cancellation" : "event",
     resolution: "Extracted by AI — please review",
-    author: msg ? msg.author : "Inconnu",
+    author: msg ? msg.author : "Unknown",
   };
 }
 
