@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClassSignal — les annonces de classe, en calendrier fiable</title>
-<meta name="description" content="Colle les annonces WhatsApp de ta classe : ClassSignal en sort les événements avec leur phrase source, le code vérifie, tu confirmes en un tap.">
+<title>ClassSignal — Turn class announcements into a reliable calendar</title>
+<meta name="description" content="Paste your class WhatsApp announcements. ClassSignal extracts events with their source messages, checks them, and lets you confirm each one.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,36 +12,36 @@
   <div class="logo" aria-hidden="true">◉</div>
   <div>
     <h1>ClassSignal</h1>
-    <p class="tagline">L'IA propose, le code vérifie, l'étudiant confirme.</p>
+    <p class="tagline">AI suggests. Code verifies. You confirm.</p>
   </div>
 </header>
 
 <main>
   <section class="panel">
-    <h2>1. Colle les annonces de la classe</h2>
-    <p class="hint">Copie un bloc de messages du groupe WhatsApp et colle-le ici.
-      Aucun événement n'est créé en silence : chaque carte montre sa phrase source.</p>
-    <textarea id="input" rows="8" placeholder="[12/18, 19:42] Délégué: contrôle d'algèbre lundi prochain…"></textarea>
+    <h2>1. Paste your class announcements</h2>
+    <p class="hint">Copy a block of messages from your WhatsApp group and paste it here.
+      No event is added silently: every card shows its original source message.</p>
+    <textarea id="input" rows="8" placeholder="Paste WhatsApp messages here, including their original timestamps…"></textarea>
     <div class="row">
-      <button id="analyze-btn" class="btn btn-primary">Analyser</button>
-      <button id="demo-btn" class="btn btn-ghost">Charger la démo</button>
+      <button id="analyze-btn" class="btn btn-primary">Analyze messages</button>
+      <button id="demo-btn" class="btn btn-ghost">Load demo</button>
     </div>
     <p id="result-msg" class="hint" role="status"></p>
   </section>
 
   <section class="panel" id="pending-section" hidden>
-    <h2>2. À confirmer (<span id="pending-count">0</span>)</h2>
+    <h2>2. Review candidates (<span id="pending-count">0</span>)</h2>
     <div id="cards"></div>
   </section>
 
   <section class="panel">
-    <h2>3. Ton calendrier confirmé</h2>
+    <h2>3. Your confirmed calendar</h2>
     <div id="calendar"></div>
-    <button id="ics-btn" class="btn btn-primary" disabled>Télécharger l'export .ics</button>
+    <button id="ics-btn" class="btn btn-primary" disabled>Download calendar (.ics)</button>
   </section>
 </main>
 
-<footer>Aucun événement n'existe sans sa source. C'est ça, un calendrier fiable.</footer>
+<footer>No event without its source. That is what makes a calendar reliable.</footer>
 <script>
   /* Endpoint d'extraction IA (proxy côté serveur, jamais de clé ici).
      null = analyse locale uniquement. Ex. : "https://proxy.exemple/extract" */

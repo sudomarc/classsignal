@@ -4,26 +4,32 @@
    extractEvents() est isolée : ce soir parseur local déterministe,
    demain remplaçable par un appel IA rendant le même schéma JSON. */
 
-const DEMO_MESSAGES = `[12/22, 19:42] Délégué: Bonsoir à tous, contrôle d'algèbre lundi prochain à 10h pendant le cours, révisez les chapitres 2 et 3
-[12/22, 19:45] Sara: on rend le TP d'algo vendredi 23h59 sur la plateforme, pas d'excuses cette fois
-[12/23, 08:10] Délégué: Évaluation d'anglais le jeudi 7 janvier, 40 minutes, tout ce qu'on a vu depuis le début
-[12/23, 08:12] Mamadou: le cours de physique de demain est annulé, le prof est en déplacement
-[12/23, 09:03] Délégué: Correction : le contrôle d'algèbre c'est lundi 28, pas lundi 4. Désolé pour la confusion
-[12/24, 21:30] Mamadou: cours de maths lundi 28 à 10h en salle A2, on reprend le chapitre 4`;
+const DEMO_MESSAGES = `[12/22, 19:42] Class rep: Good evening everyone, algebra test Monday 4 at 10am during class. Review chapters 2 and 3.
+[12/22, 19:45] Sara: Submit the algorithms assignment by Friday 11:59 pm on the platform.
+[12/23, 08:10] Class rep: English exam on Thursday, January 7. It will last 40 minutes and cover everything studied so far.
+[12/23, 08:12] Mamadou: Tomorrow's physics class is cancelled because the teacher is away.
+[12/23, 09:03] Class rep: Correction: the algebra test is Monday 28, not Monday 4. Sorry for the confusion.
+[12/24, 21:30] Mamadou: Maths class Monday 28 at 10am in room A2. We'll continue chapter 4.`;
 
-const WEEKDAYS = { dimanche:0, lundi:1, mardi:2, mercredi:3, jeudi:4, vendredi:5, samedi:6 };
-const MONTHS = { janvier:0, février:1, fevrier:1, mars:2, avril:3, mai:4, juin:5,
-  juillet:6, août:7, aout:7, septembre:8, octobre:9, novembre:10, décembre:11, decembre:11 };
-const MONTH_NAMES = ["janvier","février","mars","avril","mai","juin","juillet",
-  "août","septembre","octobre","novembre","décembre"];
-const DAY_NAMES = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+const WEEKDAYS = {
+  sunday:0, monday:1, tuesday:2, wednesday:3, thursday:4, friday:5, saturday:6,
+  dimanche:0, lundi:1, mardi:2, mercredi:3, jeudi:4, vendredi:5, samedi:6
+};
+const MONTHS = {
+  january:0, february:1, march:2, april:3, may:4, june:5, july:6, august:7,
+  september:8, october:9, november:10, december:11,
+  janvier:0, février:1, fevrier:1, mars:2, avril:3, mai:4, juin:5,
+  juillet:6, août:7, aout:7, septembre:8, octobre:9, novembre:10, décembre:11, decembre:11
+};
 
 const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 function fmtDate(isoDate) {
-  const d = new Date(isoDate + "T12:00:00");
-  return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+  const timestamp = Date.parse(isoDate + "T00:00:00Z");
+  if (!Number.isFinite(timestamp)) return "Invalid date";
+  const d = new Date(timestamp);
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
 }
 
 /* ---------- Parsing des messages WhatsApp ---------- */
@@ -39,7 +45,7 @@ function parseMessages(text, referenceYear = 2026) {
     } else if (line.trim() && messages.length) {
       messages[messages.length-1].text += " " + line.trim(); // message multiligne
     } else if (line.trim()) {
-      messages.push({ date: new Date(), author: "Inconnu", text: line.trim() });
+      messages.push({ date: new Date(), author: "Unknown", text: line.trim() });
     }
   }
   return messages;
@@ -56,51 +62,64 @@ function nextWeekday(from, weekday) {
 function resolveDate(text, msgDate) {
   const t = " " + text.toLowerCase() + " ";
   // Date explicite : « jeudi 7 janvier » ou « 7 janvier »
-  let m = t.match(/(?:(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+)?(\d{1,2})\s+(janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)/);
+  let m = t.match(/(?:(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)[, ]+)?(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\b|\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})\b/);
   if (m) {
+    const month = m[3] || m[4];
+    const day = +(m[2] || m[5]);
     let year = msgDate.getFullYear();
-    let d = new Date(year, MONTHS[m[3]], +m[2]);
-    if (d < addDays(msgDate, -30)) d = new Date(year+1, MONTHS[m[3]], +m[2]); // janvier annoncé en décembre
-    return { date: iso(d), resolution: `${m[0].trim()} → ${fmtDate(iso(d))}` };
+    let d = new Date(year, MONTHS[month], day);
+    if (d < addDays(msgDate, -30)) d = new Date(year+1, MONTHS[month], day); // dates announced near year-end
+    return { date: iso(d), resolution: `Date recognized → ${fmtDate(iso(d))}` };
   }
   // « lundi 21 » : jour du mois, mois du message (ou suivant si déjà passé)
-  m = t.match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})(?!\d|h)/);
+  m = t.match(/(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)[, ]+(\d{1,2})(?!\d|h|:)/);
   if (m) {
     let d = new Date(msgDate.getFullYear(), msgDate.getMonth(), +m[2]);
     if (d < addDays(msgDate, -7)) d = new Date(msgDate.getFullYear(), msgDate.getMonth()+1, +m[2]);
-    return { date: iso(d), resolution: `${m[0].trim()} → ${fmtDate(iso(d))}` };
+    return { date: iso(d), resolution: `Date recognized → ${fmtDate(iso(d))}` };
   }
   // « lundi prochain » : ambigu en français — on prend le lundi de la semaine
   // suivante et on le signale (confiance moyenne). C'est exactement le cas
   // que la correction « lundi 21, pas lundi 28 » vient ensuite réparer.
-  m = t.match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+prochain/);
+  m = t.match(/\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b|\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+prochain\b/);
   if (m) {
-    const d = addDays(nextWeekday(msgDate, WEEKDAYS[m[1]]), 7);
-    return { date: iso(d), resolution: `${m[1]} prochain → ${fmtDate(iso(d))} (à confirmer)`, ambiguous: true };
+    const weekday = m[1] || m[2];
+    const d = addDays(nextWeekday(msgDate, WEEKDAYS[weekday]), 7);
+    return { date: iso(d), resolution: `Next matching weekday → ${fmtDate(iso(d))} (please confirm)`, ambiguous: true };
   }
-  if (/\bdemain\b/.test(t)) {
+  if (/\b(?:demain|tomorrow)\b/.test(t)) {
     const d = addDays(msgDate, 1);
-    return { date: iso(d), resolution: `demain → ${fmtDate(iso(d))}` };
+    return { date: iso(d), resolution: `tomorrow → ${fmtDate(iso(d))}` };
   }
-  if (/\baujourd'hui\b/.test(t)) {
-    return { date: iso(msgDate), resolution: `aujourd'hui → ${fmtDate(iso(msgDate))}` };
+  if (/\b(?:aujourd'hui|today)\b/.test(t)) {
+    return { date: iso(msgDate), resolution: `today → ${fmtDate(iso(msgDate))}` };
   }
   // Jour de semaine seul : « vendredi 23h59 », « samedi 10h »
-  m = t.match(/\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/);
+  m = t.match(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/);
   if (m) {
     const d = nextWeekday(msgDate, WEEKDAYS[m[1]]);
-    return { date: iso(d), resolution: `${m[1]} → ${fmtDate(iso(d))}` };
+    return { date: iso(d), resolution: `Next matching weekday → ${fmtDate(iso(d))}` };
   }
   return null;
 }
 
 function extractTime(text) {
-  const m = text.match(/\b(\d{1,2})h(\d{2})?\b/);
+  const m = text.match(/\b(?:at\s*)?(\d{1,2})(?::([0-5]\d)|h([0-5]\d)?|(?=\s*(?:am|pm)\b))\s*(am|pm)?\b/i);
   if (!m) return null;
-  return `${pad(+m[1])}:${m[2] || "00"}`;
+  let hour = +m[1];
+  if (m[4]) {
+    if (hour < 1 || hour > 12) return null;
+    if (m[4].toLowerCase() === "pm" && hour !== 12) hour += 12;
+    if (m[4].toLowerCase() === "am" && hour === 12) hour = 0;
+  }
+  return `${pad(hour)}:${m[2] || m[3] || "00"}`;
 }
 
 function guessTitleAndSubject(text) {
+  const assignment = text.match(/\b(?:submit|hand in|turn in)\s+(?:the\s+)?([a-z ]+?)\s+(assignment|homework|project)\b/i);
+  if (assignment) return { title: `${cap(assignment[1].trim())} ${assignment[2].toLowerCase()}`, subject: null };
+  const english = text.match(/\b(algebra|maths?|mathematics|physics|chemistry|biology|english|history|geography)\s+(test|exam|quiz|class|lecture)\b/i);
+  if (english) return { title: `${cap(english[1])} ${english[2].toLowerCase()}`, subject: cap(english[1]) };
   const rules = [
     [/contrôle d['’]([a-zà-ÿ]+)/i,      s => [`Contrôle d'${s}`, cap(s)]],
     [/contrôle de ([a-zà-ÿ]+)/i,        s => [`Contrôle de ${s}`, cap(s)]],
@@ -132,13 +151,13 @@ function extractEvents(text) {
 
     // Correction d'une annonce précédente : remplace la date du candidat visé.
     if (/correction/i.test(t)) {
-      const m = t.match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})[^\d]+pas\s+(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})/i);
+      const m = t.match(/(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})[^\d]+(?:not|pas)\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})/i);
       const { subject } = guessTitleAndSubject(t);
       // Rattachement strict : même matière si la correction en nomme une,
       // sinon seulement un contrôle si le message parle d'un contrôle.
       const target = subject
         ? candidates.find(c => c.subject && c.subject.toLowerCase() === subject.toLowerCase())
-        : candidates.find(c => /contrôle/i.test(c.title) && /contrôle/i.test(t));
+        : candidates.find(c => /contrôle|test|exam|quiz/i.test(c.title) && /contrôle|test|exam|quiz/i.test(t));
       if (m && !target) continue; // correction sans annonce d'origine : aucun événement inventé
       if (m && target) {
         const oldDate = target.date;
@@ -149,7 +168,7 @@ function extractEvents(text) {
           oldLabel: `${m[1]} ${m[3]}`, newLabel: `${m[1]} ${m[2]}`,
           source_sentence: t, author: msg.author
         };
-        target.resolution = `correction : ${m[1]} ${m[3]} → ${m[1]} ${m[2]} (${fmtDate(resolved.date)})`;
+        target.resolution = `Correction applied: ${fmtDate(oldDate)} → ${fmtDate(resolved.date)}`;
         target.confidence = "high";
         continue;
       }
@@ -158,17 +177,17 @@ function extractEvents(text) {
     const resolved = resolveDate(t, msg.date);
     if (!resolved) continue; // pas de date = pas d'événement candidat
     const { title, subject } = guessTitleAndSubject(t);
-    const place = (t.match(/salle\s+([A-Za-z]\d+|\w+)/i) || [])[1];
+    const place = (t.match(/(?:salle|room)\s+([A-Za-z]\d+|\w+)/i) || [])[1];
     candidates.push({
       id: "c" + candidates.length + "-" + Date.now().toString(36),
       title,
       date: resolved.date,
       time: extractTime(t),
-      place: place ? "Salle " + place.toUpperCase() : null,
+      place: place ? "Room " + place.toUpperCase() : null,
       subject,
       source_sentence: t,               // copiée mot pour mot du message
       confidence: resolved.ambiguous ? "medium" : "high",
-      type: /annul/i.test(t) ? "cancellation" : "event",
+      type: /annul|cancel/i.test(t) ? "cancellation" : "event",
       resolution: resolved.resolution,
       author: msg.author
     });
@@ -212,9 +231,9 @@ function aiToCandidate(e, text, index) {
     subject: e.subject ? e.subject.trim() : null,
     source_sentence: e.source_sentence,
     confidence: e.confidence,
-    type: /annul/i.test(e.source_sentence) ? "cancellation" : "event",
-    resolution: "extrait par l'IA — à vérifier",
-    author: msg ? msg.author : "Inconnu",
+    type: /annul|cancel/i.test(e.source_sentence) ? "cancellation" : "event",
+    resolution: "Extracted by AI — please review",
+    author: msg ? msg.author : "Unknown",
   };
 }
 
@@ -259,14 +278,14 @@ async function extractEventsAI(text, { endpoint, fetchImpl = globalThis.fetch, t
 function verifyEvent(ev, confirmed, pending, today = new Date()) {
   const flags = [];
   const todayIso = iso(today);
-  if (ev.date < todayIso) flags.push({ kind: "past", label: "Date passée — à vérifier" });
-  if (!ev.time) flags.push({ kind: "allday", label: "Heure manquante — journée entière" });
+  if (ev.date < todayIso) flags.push({ kind: "past", label: "Past date — please review" });
+  if (!ev.time) flags.push({ kind: "allday", label: "No time found — shown as an all-day event" });
   const dup = confirmed.some(c => c.title.toLowerCase() === ev.title.toLowerCase() && c.date === ev.date);
-  if (dup) flags.push({ kind: "duplicate", label: "Doublon probable — déjà confirmé" });
+  if (dup) flags.push({ kind: "duplicate", label: "Possible duplicate — already confirmed" });
   const conflict = ev.time && confirmed.concat(pending.filter(p => p.id !== ev.id))
     .some(c => c.date === ev.date && c.time === ev.time && c.title.toLowerCase() !== ev.title.toLowerCase());
-  if (conflict) flags.push({ kind: "conflict", label: "Conflit — même créneau qu'un autre événement" });
-  if (ev.confidence === "medium") flags.push({ kind: "ambiguous", label: "Date relative ambiguë — vérifie le calcul" });
+  if (conflict) flags.push({ kind: "conflict", label: "Schedule conflict — same time as another event" });
+  if (ev.confidence === "medium") flags.push({ kind: "ambiguous", label: "Ambiguous relative date — check the suggested date" });
   return flags;
 }
 
@@ -285,29 +304,29 @@ function renderPendingCards(pending, confirmed, today = new Date(), editingId = 
     return `<article class="card" data-id="${escHtml(ev.id)}">
       <div class="card-top">
         <h3>${escHtml(ev.title)}</h3>
-        ${ev.type === "cancellation" ? '<span class="badge badge-cancel">Annulation</span>' : ""}
-        ${ev.correction ? '<span class="badge badge-correction">Correction détectée</span>' : ""}
+        ${ev.type === "cancellation" ? '<span class="badge badge-cancel">Cancellation</span>' : ""}
+        ${ev.correction ? '<span class="badge badge-correction">Correction detected</span>' : ""}
       </div>
       <p class="when">${ev.correction
           ? `<s>${escHtml(fmtDate(ev.correction.oldDate))}</s> → <strong>${escHtml(fmtDate(ev.date))}</strong>`
           : `<strong>${escHtml(fmtDate(ev.date))}</strong>`}
-        ${ev.time ? " · " + escHtml(ev.time.replace(":", "h")) : " · journée entière"}
+        ${ev.time ? " · " + escHtml(ev.time) : " · All day"}
         ${ev.place ? " · " + escHtml(ev.place) : ""}
         ${ev.subject ? " · " + escHtml(ev.subject) : ""}</p>
       <p class="resolution">${escHtml(ev.resolution)}</p>
       ${flags.map(f => `<p class="flag flag-${escHtml(f.kind)}">⚠ ${escHtml(f.label)}</p>`).join("")}
-      <blockquote>« ${escHtml(ev.source_sentence)} »<cite>— ${escHtml(ev.author)}</cite></blockquote>
-      ${ev.correction ? `<blockquote class="correction-src">« ${escHtml(ev.correction.source_sentence)} »<cite>— ${escHtml(ev.correction.author)}</cite></blockquote>` : ""}
+      <blockquote>“${escHtml(ev.source_sentence)}”<cite>— ${escHtml(ev.author)}</cite></blockquote>
+      ${ev.correction ? `<blockquote class="correction-src">“${escHtml(ev.correction.source_sentence)}”<cite>— ${escHtml(ev.correction.author)}</cite></blockquote>` : ""}
       <div class="edit"${ev.id === editingId ? "" : " hidden"}>
-        <label>Titre <input name="title" value="${escHtml(ev.title)}"></label>
+        <label>Title <input name="title" value="${escHtml(ev.title)}"></label>
         <label>Date <input name="date" type="date" value="${escHtml(ev.date)}"></label>
-        <label>Heure <input name="time" type="time" value="${escHtml(ev.time || "")}"></label>
-        <button class="btn btn-ghost" data-action="save">Enregistrer</button>
+        <label>Time <input name="time" type="time" value="${escHtml(ev.time || "")}"></label>
+        <button class="btn btn-ghost" data-action="save">Save changes</button>
       </div>
       <div class="actions">
-        <button class="btn btn-primary" data-action="confirm">Confirmer</button>
-        <button class="btn btn-ghost" data-action="edit">Corriger</button>
-        <button class="btn btn-ghost btn-danger" data-action="reject">Rejeter</button>
+        <button class="btn btn-primary" data-action="confirm">Confirm</button>
+        <button class="btn btn-ghost" data-action="edit">Edit</button>
+        <button class="btn btn-ghost btn-danger" data-action="reject">Dismiss</button>
       </div>
     </article>`;
   }).join("");
@@ -320,9 +339,9 @@ function renderCalendar(confirmed) {
   return Object.keys(byDay).length
     ? Object.entries(byDay).map(([day, evs]) => `
         <div class="day"><h4>${escHtml(fmtDate(day))}</h4>
-        ${evs.map(ev => `<p class="cal-ev">${ev.time ? escHtml(ev.time.replace(":", "h")) : "Journée entière"} — ${ev.type === "cancellation" ? "Annulé : " : ""}${escHtml(ev.title)}${ev.place ? " · " + escHtml(ev.place) : ""}</p>`).join("")}
+        ${evs.map(ev => `<p class="cal-ev">${ev.time ? escHtml(ev.time) : "All day"} — ${ev.type === "cancellation" ? "Cancelled: " : ""}${escHtml(ev.title)}${ev.place ? " · " + escHtml(ev.place) : ""}</p>`).join("")}
         </div>`).join("")
-    : '<p class="empty">Aucun événement confirmé pour le moment.</p>';
+    : '<p class="empty">No confirmed events yet.</p>';
 }
 
 /* ---------- Export .ics (issue #3) ----------
@@ -361,14 +380,14 @@ function alarmLines(ev) {
   if (!ev.time) return [];
   const morning = ev.time >= "06:00" && ev.time < "12:00";
   const trigger = morning ? `TRIGGER;VALUE=DATE-TIME:${ev.date.replace(/-/g, "")}T060000Z` : "TRIGGER:-PT1H";
-  return ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Rappel ClassSignal", trigger, "END:VALARM"];
+  return ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:ClassSignal reminder", trigger, "END:VALARM"];
 }
 
 function buildICS(events) {
   const esc = s => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;")
     .replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
   const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ClassSignal//ForgeHacks//FR", ...ICS_VTIMEZONE];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ClassSignal//ForgeHacks//EN", ...ICS_VTIMEZONE];
   events.forEach((ev, i) => {
     lines.push("BEGIN:VEVENT", `UID:classsignal-${i}-${ev.date}@classsignal`, `DTSTAMP:${stamp}`);
     if (ev.time) {
@@ -379,9 +398,9 @@ function buildICS(events) {
     } else {
       lines.push(`DTSTART;VALUE=DATE:${ev.date.replace(/-/g, "")}`);
     }
-    lines.push(`SUMMARY:${esc(ev.type === "cancellation" ? "Annulé : " + ev.title : ev.title)}`);
+    lines.push(`SUMMARY:${esc(ev.type === "cancellation" ? "Cancelled: " + ev.title : ev.title)}`);
     if (ev.place) lines.push(`LOCATION:${esc(ev.place)}`);
-    lines.push(`DESCRIPTION:${esc("Source WhatsApp (" + ev.author + ") : « " + ev.source_sentence + " »")}`);
+    lines.push(`DESCRIPTION:${esc("WhatsApp source (" + ev.author + "): “" + ev.source_sentence + "”")}`);
     lines.push(...alarmLines(ev));
     lines.push("END:VEVENT");
   });
@@ -408,15 +427,15 @@ if (typeof document !== "undefined") {
   async function analyze() {
     const run = ++analysisRun;
     const endpoint = window.CLASSSIGNAL_AI_ENDPOINT || null;
-    $("#result-msg").textContent = endpoint ? "Analyse IA en cours…" : "Analyse locale…";
+    $("#result-msg").textContent = endpoint ? "AI analysis in progress…" : "Running local analysis…";
     const res = await extractEventsAI($("#input").value, { endpoint });
     if (run !== analysisRun) return;
     pending = res.events;
-    const how = res.source === "ai" ? "extraction IA"
-      : endpoint ? "IA indisponible, analyse locale" : "analyse locale";
+    const how = res.source === "ai" ? "AI extraction"
+      : endpoint ? "AI unavailable; used local analysis" : "local analysis";
     $("#result-msg").textContent = pending.length
-      ? `${pending.length} événement(s) candidat(s) (${how}) — vérifie chaque source, puis confirme en un tap.`
-      : "Aucun événement détecté. Colle des messages avec des dates (ex. « contrôle lundi 21 »).";
+      ? `${pending.length} candidate event${pending.length === 1 ? "" : "s"} (${how}). Review each source message, then confirm the events you want to keep.`
+      : "No events found. Make sure your messages include a date (for example, “Maths test Monday 21”).";
     render();
   }
 
@@ -434,7 +453,7 @@ if (typeof document !== "undefined") {
         ev.title = card.querySelector("[name=title]").value.trim() || ev.title;
         ev.date = card.querySelector("[name=date]").value || ev.date;
         ev.time = card.querySelector("[name=time]").value || null;
-        ev.resolution = "corrigé manuellement par l'étudiant";
+        ev.resolution = "Manually edited";
         editingId = null;
       }
       render();

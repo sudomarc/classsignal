@@ -1,7 +1,7 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { DEMO_MESSAGES, extractEvents, verifyEvent, buildICS, resolveDate } = require("../app.js");
+const { DEMO_MESSAGES, extractEvents, verifyEvent, buildICS, resolveDate, fmtDate } = require("../app.js");
 
 // Dates de référence fixes : vendredi 18 décembre 2026 (message), mardi 22 décembre 2026 (aujourd'hui).
 const FRIDAY_MSG = new Date(2026, 11, 18, 19, 42);
@@ -110,7 +110,7 @@ test("buildICS keeps the exact source sentence in the event description", () => 
   const [ev] = extractEvents("[12/18, 19:45] Sara: on rend le TP d'algo vendredi 23h59 sur la plateforme");
   const ics = buildICS([ev]).replace(/\r\n[ \t]/g, ""); // dépliage RFC 5545 (lignes pliées à 75 octets)
   assert.ok(
-    ics.includes("DESCRIPTION:Source WhatsApp (Sara) : « on rend le TP d'algo vendredi 23h59 sur la plateforme »"),
+    ics.includes("DESCRIPTION:WhatsApp source (Sara): “on rend le TP d'algo vendredi 23h59 sur la plateforme”"),
     ics
   );
 });
@@ -202,4 +202,52 @@ test("validateAiEvent rejects non-string time values", () => {
   };
   assert.equal(validateAiEvent(candidate, text), null);
   assert.ok(validateAiEvent({ ...candidate, time: "10:00" }, text));
+});
+
+
+/* ---------- English interface ---------- */
+
+test("dates are formatted in English regardless of the machine locale", () => {
+  assert.equal(fmtDate("2026-12-25"), "Friday, December 25, 2026");
+});
+
+test("pending cards use English action labels and all-day wording", () => {
+  const html = renderPendingCards([hostile({ type: "cancellation", time: null, resolution: "Extracted by AI — please review" })], [], TODAY);
+  assert.match(html, />Cancellation</);
+  assert.match(html, /Title <input/);
+  assert.match(html, /Time <input/);
+  assert.match(html, />Confirm</);
+  assert.match(html, />Edit</);
+  assert.match(html, />Dismiss</);
+  assert.match(html, /All day/);
+  assert.match(html, /Extracted by AI/);
+});
+
+test("calendar empty state and event details are in English", () => {
+  assert.match(renderCalendar([]), /No confirmed events yet/);
+  const html = renderCalendar([hostile({ title: "Maths class", time: "10:00", type: "cancellation" })]);
+  assert.match(html, /10:00 — Cancelled: Maths class/);
+});
+
+
+test("local fallback recognizes English relative dates, month-first dates, and 12-hour times", () => {
+  const [relative] = extractEvents("[12/18, 19:45] Alex: Maths test next Monday at 10:30 am in room B12");
+  assert.equal(relative.date, "2026-12-28");
+  assert.equal(relative.time, "10:30");
+  assert.equal(relative.place, "Room B12");
+
+  const [explicit] = extractEvents("[12/18, 19:45] Alex: Biology exam on January 7 at 2 pm");
+  assert.equal(explicit.date, "2027-01-07");
+  assert.equal(explicit.time, "14:00");
+});
+
+
+test("the built-in demo is in English and its date correction is applied", () => {
+  assert.match(DEMO_MESSAGES, /Good evening everyone/);
+  const events = extractEvents(DEMO_MESSAGES);
+  assert.equal(events.length, 5);
+  const algebra = events.find(event => event.title === "Algebra test");
+  assert.ok(algebra);
+  assert.equal(algebra.date, "2026-12-28");
+  assert.equal(events.find(event => event.title === "Algorithms assignment").date, "2026-12-25");
 });
