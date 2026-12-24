@@ -320,7 +320,7 @@ function renderCalendar(confirmed) {
   return Object.keys(byDay).length
     ? Object.entries(byDay).map(([day, evs]) => `
         <div class="day"><h4>${escHtml(fmtDate(day))}</h4>
-        ${evs.map(ev => `<p class="cal-ev">${ev.time ? escHtml(ev.time.replace(":", "h")) : "Journée entière"} — ${ev.type === "cancellation" ? "Annulé : " : ""}${escHtml(ev.title)}${ev.place ? " · " + escHtml(ev.place) : ""}</p>`).join("")}
+        ${evs.map(ev => `<p class="cal-ev">${ev.time ? escHtml(ev.time) : "All day"} — ${ev.type === "cancellation" ? "Cancelled: " : ""}${escHtml(ev.title)}${ev.place ? " · " + escHtml(ev.place) : ""}</p>`).join("")}
         </div>`).join("")
     : '<p class="empty">No confirmed events yet.</p>';
 }
