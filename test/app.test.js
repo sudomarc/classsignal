@@ -228,3 +228,15 @@ test("calendar empty state and event details are in English", () => {
   const html = renderCalendar([hostile({ title: "Maths class", time: "10:00", type: "cancellation" })]);
   assert.match(html, /10:00 — Cancelled: Maths class/);
 });
+
+
+test("local fallback recognizes English relative dates, month-first dates, and 12-hour times", () => {
+  const [relative] = extractEvents("[12/18, 19:45] Alex: Maths test next Monday at 10:30 am in room B12");
+  assert.equal(relative.date, "2026-12-28");
+  assert.equal(relative.time, "10:30");
+  assert.equal(relative.place, "Room B12");
+
+  const [explicit] = extractEvents("[12/18, 19:45] Alex: Biology exam on January 7 at 2 pm");
+  assert.equal(explicit.date, "2027-01-07");
+  assert.equal(explicit.time, "14:00");
+});
