@@ -22,7 +22,7 @@ const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 function fmtDate(isoDate) {
-  const d = new Date(isoDate + "T12:00:00");
+  const d = new Date(isoDate + "T00:00:00Z");
   return new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
 }
 
@@ -61,7 +61,7 @@ function resolveDate(text, msgDate) {
     let year = msgDate.getFullYear();
     let d = new Date(year, MONTHS[m[3]], +m[2]);
     if (d < addDays(msgDate, -30)) d = new Date(year+1, MONTHS[m[3]], +m[2]); // janvier annoncé en décembre
-    return { date: iso(d), resolution: `${m[0].trim()} → ${fmtDate(iso(d))}` };
+    return { date: iso(d), resolution: `Date recognized → ${fmtDate(iso(d))}` };
   }
   // « lundi 21 » : jour du mois, mois du message (ou suivant si déjà passé)
   m = t.match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})(?!\d|h)/);
@@ -76,7 +76,7 @@ function resolveDate(text, msgDate) {
   m = t.match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+prochain/);
   if (m) {
     const d = addDays(nextWeekday(msgDate, WEEKDAYS[m[1]]), 7);
-    return { date: iso(d), resolution: `${m[1]} (next occurrence) → ${fmtDate(iso(d))} (please confirm)`, ambiguous: true };
+    return { date: iso(d), resolution: `Next matching weekday → ${fmtDate(iso(d))} (please confirm)`, ambiguous: true };
   }
   if (/\bdemain\b/.test(t)) {
     const d = addDays(msgDate, 1);
@@ -89,7 +89,7 @@ function resolveDate(text, msgDate) {
   m = t.match(/\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/);
   if (m) {
     const d = nextWeekday(msgDate, WEEKDAYS[m[1]]);
-    return { date: iso(d), resolution: `${m[1]} → ${fmtDate(iso(d))}` };
+    return { date: iso(d), resolution: `Next matching weekday → ${fmtDate(iso(d))}` };
   }
   return null;
 }
@@ -149,7 +149,7 @@ function extractEvents(text) {
           oldLabel: `${m[1]} ${m[3]}`, newLabel: `${m[1]} ${m[2]}`,
           source_sentence: t, author: msg.author
         };
-        target.resolution = `Correction applied: ${m[1]} ${m[3]} → ${m[1]} ${m[2]} (${fmtDate(resolved.date)})`;
+        target.resolution = `Correction applied: ${fmtDate(oldDate)} → ${fmtDate(resolved.date)}`;
         target.confidence = "high";
         continue;
       }
