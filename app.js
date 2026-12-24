@@ -4,12 +4,12 @@
    extractEvents() est isolée : ce soir parseur local déterministe,
    demain remplaçable par un appel IA rendant le même schéma JSON. */
 
-const DEMO_MESSAGES = `[12/22, 19:42] Délégué: Bonsoir à tous, contrôle d'algèbre lundi prochain à 10h pendant le cours, révisez les chapitres 2 et 3
-[12/22, 19:45] Sara: on rend le TP d'algo vendredi 23h59 sur la plateforme, pas d'excuses cette fois
-[12/23, 08:10] Délégué: Évaluation d'anglais le jeudi 7 janvier, 40 minutes, tout ce qu'on a vu depuis le début
-[12/23, 08:12] Mamadou: le cours de physique de demain est annulé, le prof est en déplacement
-[12/23, 09:03] Délégué: Correction : le contrôle d'algèbre c'est lundi 28, pas lundi 4. Désolé pour la confusion
-[12/24, 21:30] Mamadou: cours de maths lundi 28 à 10h en salle A2, on reprend le chapitre 4`;
+const DEMO_MESSAGES = `[12/22, 19:42] Class rep: Good evening everyone, algebra test Monday 4 at 10am during class. Review chapters 2 and 3.
+[12/22, 19:45] Sara: Submit the algorithms assignment by Friday 11:59 pm on the platform.
+[12/23, 08:10] Class rep: English exam on Thursday, January 7. It will last 40 minutes and cover everything studied so far.
+[12/23, 08:12] Mamadou: Tomorrow's physics class is cancelled because the teacher is away.
+[12/23, 09:03] Class rep: Correction: the algebra test is Monday 28, not Monday 4. Sorry for the confusion.
+[12/24, 21:30] Mamadou: Maths class Monday 28 at 10am in room A2. We'll continue chapter 4.`;
 
 const WEEKDAYS = {
   sunday:0, monday:1, tuesday:2, wednesday:3, thursday:4, friday:5, saturday:6,
@@ -116,6 +116,8 @@ function extractTime(text) {
 }
 
 function guessTitleAndSubject(text) {
+  const english = text.match(/\\b(algebra|maths?|mathematics|physics|chemistry|biology|english|history|geography)\\s+(test|exam|quiz|class|lecture)\\b/i);
+  if (english) return { title: `${cap(english[1])} ${english[2].toLowerCase()}`, subject: cap(english[1]) };
   const rules = [
     [/contrôle d['’]([a-zà-ÿ]+)/i,      s => [`Contrôle d'${s}`, cap(s)]],
     [/contrôle de ([a-zà-ÿ]+)/i,        s => [`Contrôle de ${s}`, cap(s)]],
@@ -153,7 +155,7 @@ function extractEvents(text) {
       // sinon seulement un contrôle si le message parle d'un contrôle.
       const target = subject
         ? candidates.find(c => c.subject && c.subject.toLowerCase() === subject.toLowerCase())
-        : candidates.find(c => /contrôle/i.test(c.title) && /contrôle/i.test(t));
+        : candidates.find(c => /contrôle|test|exam|quiz/i.test(c.title) && /contrôle|test|exam|quiz/i.test(t));
       if (m && !target) continue; // correction sans annonce d'origine : aucun événement inventé
       if (m && target) {
         const oldDate = target.date;
@@ -431,7 +433,7 @@ if (typeof document !== "undefined") {
       : endpoint ? "AI unavailable; used local analysis" : "local analysis";
     $("#result-msg").textContent = pending.length
       ? `${pending.length} candidate event${pending.length === 1 ? "" : "s"} (${how}). Review each source message, then confirm the events you want to keep.`
-      : "No events found. Make sure your messages include a date (for example, “contrôle lundi 21”).";
+      : "No events found. Make sure your messages include a date (for example, “Maths test Monday 21”).";
     render();
   }
 
