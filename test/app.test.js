@@ -1,7 +1,7 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { DEMO_MESSAGES, extractEvents, verifyEvent, buildICS, resolveDate } = require("../app.js");
+const { DEMO_MESSAGES, extractEvents, verifyEvent, buildICS, resolveDate, fmtDate } = require("../app.js");
 
 // Dates de référence fixes : vendredi 18 décembre 2026 (message), mardi 22 décembre 2026 (aujourd'hui).
 const FRIDAY_MSG = new Date(2026, 11, 18, 19, 42);
@@ -212,7 +212,7 @@ test("dates are formatted in English regardless of the machine locale", () => {
 });
 
 test("pending cards use English action labels and all-day wording", () => {
-  const html = renderPendingCards([hostile({ time: null, resolution: "Extracted by AI — please review" })], [], TODAY);
+  const html = renderPendingCards([hostile({ type: "cancellation", time: null, resolution: "Extracted by AI — please review" })], [], TODAY);
   assert.match(html, />Cancellation</);
   assert.match(html, />Title</);
   assert.match(html, />Time</);
