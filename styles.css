@@ -435,6 +435,21 @@ blockquote cite {
   background: var(--surface-muted);
 }
 
+.offline-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #e0c37a;
+  border-radius: 5px;
+  background: #fff8e6;
+  color: #5c440c;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.offline-note[hidden] {
+  display: none;
+}
+
 footer {
   width: min(100% - 40px, 1160px);
   margin: 0 auto;

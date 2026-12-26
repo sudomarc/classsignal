@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ClassSignal — Turn class announcements into a reliable calendar</title>
 <meta name="description" content="Paste your class WhatsApp announcements. ClassSignal extracts events with their source messages, checks them, and lets you confirm each one.">
+<meta name="theme-color" content="#14532d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/logo-classsignal.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -36,6 +40,7 @@
 
   <section class="panel">
     <h2>3. Your confirmed calendar</h2>
+    <p id="offline-note" class="offline-note" role="status" hidden>Offline — showing your saved confirmed calendar.</p>
     <div id="calendar"></div>
     <button id="ics-btn" class="btn btn-primary" disabled>Download calendar (.ics)</button>
   </section>
