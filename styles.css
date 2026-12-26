@@ -435,6 +435,17 @@ blockquote cite {
   background: var(--surface-muted);
 }
 
+#share-box[hidden],
+#share-status[hidden] {
+  display: none;
+}
+
+#share-status {
+  margin: 10px 0 0;
+  color: var(--forest);
+  font-weight: 650;
+}
+
 footer {
   width: min(100% - 40px, 1160px);
   margin: 0 auto;

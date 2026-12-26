@@ -344,6 +344,27 @@ function renderCalendar(confirmed) {
     : '<p class="empty">No confirmed events yet.</p>';
 }
 
+/* ---------- Texte de partage pour le groupe de classe (issue #40) ----------
+   Texte court prêt à coller dans WhatsApp : quoi, quand, où, phrase source.
+   Sortie en texte brut (jamais injectée en HTML) : elle est écrite dans la
+   valeur d'un <textarea> en lecture seule. */
+function buildShareText(events) {
+  if (!Array.isArray(events) || events.length === 0) return "";
+  const sorted = [...events].sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+  const lines = ["ClassSignal — confirmed class calendar", ""];
+  sorted.forEach(ev => {
+    const title = ev.type === "cancellation" ? `Cancelled: ${ev.title}` : ev.title;
+    const when = `${fmtDate(ev.date)}${ev.time ? ` at ${ev.time}` : " — all day"}`;
+    const where = ev.place || "not specified";
+    lines.push(`• ${title} — ${when} — Place: ${where}`);
+    lines.push(`  Source${ev.author ? ` (${ev.author})` : ""}: “${ev.source_sentence}”`);
+    if (ev.correction) {
+      lines.push(`  Correction${ev.correction.author ? ` (${ev.correction.author})` : ""}: “${ev.correction.source_sentence}”`);
+    }
+  });
+  return lines.join("\n");
+}
+
 /* ---------- Export .ics (issue #3) ----------
    Fuseau fixe Africa/Conakry (GMT+0, sans heure d'été) : les heures sont
    écrites avec TZID, pour être lues à l'heure de Conakry par n'importe quel
@@ -413,6 +434,7 @@ if (typeof document !== "undefined") {
   const $ = s => document.querySelector(s);
   let pending = [], confirmed = [];
   let editingId = null; // carte dont le formulaire « Corriger » est ouvert
+  let appShareTimer = null;
 
   function render() {
     $("#pending-section").hidden = pending.length === 0;
@@ -420,6 +442,9 @@ if (typeof document !== "undefined") {
     $("#cards").innerHTML = renderPendingCards(pending, confirmed, new Date(), editingId);
     $("#calendar").innerHTML = renderCalendar(confirmed);
     $("#ics-btn").disabled = confirmed.length === 0;
+    $("#share-box").hidden = confirmed.length === 0;
+    $("#share-text").value = buildShareText(confirmed);
+    $("#share-btn").disabled = confirmed.length === 0;
   }
 
   let analysisRun = 0; // ignore une réponse IA arrivée après une nouvelle analyse
@@ -464,6 +489,32 @@ if (typeof document !== "undefined") {
       a.href = URL.createObjectURL(blob); a.download = "classsignal.ics"; a.click();
       URL.revokeObjectURL(a.href);
     });
+    $("#share-btn").addEventListener("click", async () => {
+      const text = buildShareText(confirmed);
+      if (!text) return;
+      let ok = false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        }
+      } catch (_) { /* le repli ci-dessous reste disponible */ }
+      if (!ok) {
+        const ta = $("#share-text");
+        ta.focus(); ta.select();
+        try { ok = typeof document.execCommand === "function" && document.execCommand("copy"); } catch (_) { ok = false; }
+        if (typeof ta.setSelectionRange === "function") ta.setSelectionRange(0, 0);
+      }
+      const status = $("#share-status");
+      const btn = $("#share-btn");
+      status.hidden = false;
+      status.textContent = ok
+        ? "Share text copied. Paste it into your class group."
+        : "Copy unavailable. Select the text above and copy it manually.";
+      btn.textContent = ok ? "Copied!" : "Copy share text";
+      clearTimeout(appShareTimer);
+      appShareTimer = setTimeout(() => { btn.textContent = "Copy share text"; }, 2200);
+    });
     render();
     if (new URLSearchParams(location.search).has("demo")) {
       $("#input").value = DEMO_MESSAGES; analyze();
@@ -472,6 +523,6 @@ if (typeof document !== "undefined") {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { DEMO_MESSAGES, parseMessages, extractEvents, verifyEvent, buildICS, fmtDate, resolveDate,
+  module.exports = { DEMO_MESSAGES, parseMessages, extractEvents, verifyEvent, buildICS, buildShareText, fmtDate, resolveDate,
     escHtml, renderPendingCards, renderCalendar, validateAiEvent, extractEventsAI };
 }

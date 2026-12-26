@@ -38,6 +38,12 @@
     <h2>3. Your confirmed calendar</h2>
     <div id="calendar"></div>
     <button id="ics-btn" class="btn btn-primary" disabled>Download calendar (.ics)</button>
+    <div id="share-box" hidden>
+      <label class="share-label" for="share-text">Share text for the class group</label>
+      <textarea id="share-text" rows="6" readonly></textarea>
+      <button id="share-btn" class="btn btn-primary" type="button">Copy share text</button>
+      <p id="share-status" class="hint" role="status" hidden></p>
+    </div>
   </section>
 </main>
 

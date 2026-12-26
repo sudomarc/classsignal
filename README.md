@@ -40,7 +40,8 @@ Déployable tel quel sur GitHub Pages / Cloudflare Pages (fichiers statiques).
 4. Cartes de confirmation : phrase source mot pour mot, Confirmer /
    Corriger (titre, date, heure) / Rejeter.
 5. Calendrier confirmé par jour + export `.ics` téléchargeable
-   (la phrase source part dans la description de l'événement).
+   (la phrase source part dans la description de l'événement) + texte de partage
+   prêt à coller dans le groupe de classe (quoi, quand, où, phrase source).
 
 ## Hors périmètre
 
