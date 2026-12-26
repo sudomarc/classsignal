@@ -22,7 +22,7 @@ jobs:
       - name: Préparer le site statique
         run: |
           mkdir -p _site
-          cp index.html styles.css app.js _site/
+          cp index.html styles.css app.js manifest.webmanifest sw.js _site/
           if [ -d assets ]; then cp -r assets _site/; fi
 
       - name: Configurer GitHub Pages

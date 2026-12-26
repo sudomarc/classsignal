@@ -41,6 +41,22 @@ Déployable tel quel sur GitHub Pages / Cloudflare Pages (fichiers statiques).
    Corriger (titre, date, heure) / Rejeter.
 5. Calendrier confirmé par jour + export `.ics` téléchargeable
    (la phrase source part dans la description de l'événement).
+6. Les événements confirmés sont conservés dans le navigateur (`localStorage`,
+   clé `classsignal.confirmed.v1`) : ils restent visibles après rechargement.
+
+## Installer sur l'écran d'accueil et consulter hors ligne
+
+- `manifest.webmanifest` + icônes (`assets/icon-192.png`, `assets/icon-512.png`,
+  `assets/icon-512-maskable.png`, `assets/apple-touch-icon.png`) permettent
+  l'installation sur l'écran d'accueil (Android/Chrome : « Installer
+  l'application » ou « Ajouter à l'écran d'accueil » ; iOS Safari : Partager
+  → « Sur l'écran d'accueil »). Le déploiement doit être servi en HTTPS
+  (GitHub Pages) ou sur `localhost` pour que le service worker s'active.
+- `sw.js` met en cache la coquille (`index.html`, `styles.css`, `app.js`,
+  manifest et icônes) : une fois la page ouverte une première fois, elle se
+  rouvre sans réseau, avec les événements confirmés conservés localement.
+- Le formulaire et le parseur local fonctionnent aussi hors ligne ; seule
+  l'extraction IA distante est indisponible (repli local automatique).
 
 ## Hors périmètre
 
