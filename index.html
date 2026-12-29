@@ -20,8 +20,10 @@
   <section class="panel">
     <h2>1. Paste your class announcements</h2>
     <p class="hint">Copy a block of messages from your WhatsApp group and paste it here.
-      No event is added silently: every card shows its original source message.</p>
-    <textarea id="input" rows="8" placeholder="Paste WhatsApp messages here, including their original timestamps…"></textarea>
+      No event is added silently: every card shows its original source message.
+      When AI analysis is available, the pasted text is sent to the ClassSignal AI service;
+      if it is unavailable, analysis runs locally in your browser.</p>
+    <textarea id="input" rows="8" aria-label="Class announcements to analyze" placeholder="Paste WhatsApp messages here, including their original timestamps…"></textarea>
     <div class="row">
       <button id="analyze-btn" class="btn btn-primary">Analyze messages</button>
       <button id="demo-btn" class="btn btn-ghost">Load demo</button>

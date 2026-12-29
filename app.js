@@ -33,15 +33,29 @@ function fmtDate(isoDate) {
 }
 
 /* ---------- Parsing des messages WhatsApp ---------- */
-function parseMessages(text, referenceYear = 2026) {
+function parseMessages(text, today = new Date()) {
+  const ref = today instanceof Date && !isNaN(today) ? today : new Date();
   const messages = [];
   for (const line of text.split(/\r?\n/)) {
-    const m = line.match(/^\[(\d{1,2})\/(\d{1,2}),\s*(\d{1,2}):(\d{2})\]\s*([^:]+):\s*(.*)$/);
+    const m = line.match(/^\[(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?,\s*(\d{1,2}):(\d{2})\]\s*([^:]+):\s*(.*)$/);
+    let headerDate = null;
     if (m) {
-      messages.push({
-        date: new Date(referenceYear, +m[1]-1, +m[2], +m[3], +m[4]),
-        author: m[5].trim(), text: m[6].trim()
-      });
+      const month = +m[1], day = +m[2], hour = +m[4], minute = +m[5];
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31 && hour <= 23 && minute <= 59) {
+        // Sans année : occurrence valide la plus proche d'aujourd'hui (comme le
+        // Worker), jamais une année codée en dur qui périme au Nouvel An.
+        const years = m[3]
+          ? [+m[3] < 100 ? 2000 + +m[3] : +m[3]]
+          : [ref.getFullYear() - 1, ref.getFullYear(), ref.getFullYear() + 1];
+        const valid = years
+          .map(y => new Date(y, month - 1, day, hour, minute))
+          .filter(d => d.getMonth() === month - 1 && d.getDate() === day)
+          .sort((a, b) => Math.abs(a - ref) - Math.abs(b - ref));
+        headerDate = valid[0] || null;
+      }
+    }
+    if (m && headerDate) {
+      messages.push({ date: headerDate, author: m[6].trim(), text: m[7].trim() });
     } else if (line.trim() && messages.length) {
       messages[messages.length-1].text += " " + line.trim(); // message multiligne
     } else if (line.trim()) {
@@ -59,6 +73,13 @@ function nextWeekday(from, weekday) {
   return addDays(from, delta);
 }
 
+// Date calendaire réelle ou null : « 31 février » ne doit pas glisser en mars.
+function calendarDate(year, month, day) {
+  const y = year + Math.floor(month / 12), mo = ((month % 12) + 12) % 12;
+  const d = new Date(y, mo, day);
+  return d.getFullYear() === y && d.getMonth() === mo && d.getDate() === day ? d : null;
+}
+
 function resolveDate(text, msgDate) {
   const t = " " + text.toLowerCase() + " ";
   // Date explicite : « jeudi 7 janvier » ou « 7 janvier »
@@ -67,15 +88,23 @@ function resolveDate(text, msgDate) {
     const month = m[3] || m[4];
     const day = +(m[2] || m[5]);
     let year = msgDate.getFullYear();
-    let d = new Date(year, MONTHS[month], day);
-    if (d < addDays(msgDate, -30)) d = new Date(year+1, MONTHS[month], day); // dates announced near year-end
+    let d = calendarDate(year, MONTHS[month], day);
+    if (!d) return null; // date inexistante : aucun événement inventé
+    if (d < addDays(msgDate, -30)) d = calendarDate(year+1, MONTHS[month], day); // dates announced near year-end
+    if (!d) return null;
     return { date: iso(d), resolution: `Date recognized → ${fmtDate(iso(d))}` };
   }
   // « lundi 21 » : jour du mois, mois du message (ou suivant si déjà passé)
   m = t.match(/(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)[, ]+(\d{1,2})(?!\d|h|:)/);
   if (m) {
-    let d = new Date(msgDate.getFullYear(), msgDate.getMonth(), +m[2]);
-    if (d < addDays(msgDate, -7)) d = new Date(msgDate.getFullYear(), msgDate.getMonth()+1, +m[2]);
+    const day = +m[2];
+    if (day < 1 || day > 31) return null;
+    let d = calendarDate(msgDate.getFullYear(), msgDate.getMonth(), day)
+      || calendarDate(msgDate.getFullYear(), msgDate.getMonth()+1, day);
+    if (d && d < addDays(msgDate, -7)) {
+      d = calendarDate(msgDate.getFullYear(), msgDate.getMonth()+1, day);
+    }
+    if (!d) return null;
     return { date: iso(d), resolution: `Date recognized → ${fmtDate(iso(d))}` };
   }
   // « lundi prochain » : ambigu en français — on prend le lundi de la semaine
@@ -112,6 +141,7 @@ function extractTime(text) {
     if (m[4].toLowerCase() === "pm" && hour !== 12) hour += 12;
     if (m[4].toLowerCase() === "am" && hour === 12) hour = 0;
   }
+  if (hour > 23) return null; // « 25h30 » n'est pas une heure : journée entière signalée
   return `${pad(hour)}:${m[2] || m[3] || "00"}`;
 }
 
@@ -144,9 +174,9 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
    Rend des candidats :
    { title, date, time, place, subject, source_sentence, confidence,
      type: "event"|"cancellation", resolution, correction?, author } */
-function extractEvents(text) {
+function extractEvents(text, today = new Date()) {
   const candidates = [];
-  for (const msg of parseMessages(text)) {
+  for (const msg of parseMessages(text, today)) {
     const t = msg.text;
 
     // Correction d'une annonce précédente : remplace la date du candidat visé.
@@ -155,13 +185,17 @@ function extractEvents(text) {
       const { subject } = guessTitleAndSubject(t);
       // Rattachement strict : même matière si la correction en nomme une,
       // sinon seulement un contrôle si le message parle d'un contrôle.
-      const target = subject
-        ? candidates.find(c => c.subject && c.subject.toLowerCase() === subject.toLowerCase())
-        : candidates.find(c => /contrôle|test|exam|quiz/i.test(c.title) && /contrôle|test|exam|quiz/i.test(t));
+      // Parmi les candidats, celui dont la date est celle que la correction
+      // remplace (« pas lundi 11 ») passe avant le premier de la matière.
+      const pool = subject
+        ? candidates.filter(c => c.subject && c.subject.toLowerCase() === subject.toLowerCase())
+        : candidates.filter(c => /contrôle|test|exam|quiz/i.test(c.title) && /contrôle|test|exam|quiz/i.test(t));
+      const target = m ? (pool.find(c => +c.date.slice(8) === +m[3]) || pool[0]) : null;
       if (m && !target) continue; // correction sans annonce d'origine : aucun événement inventé
       if (m && target) {
         const oldDate = target.date;
         const resolved = resolveDate(`${m[1]} ${m[2]}`, msg.date);
+        if (!resolved) continue;
         target.date = resolved.date;
         target.correction = {
           oldDate, newDate: resolved.date,
@@ -212,9 +246,11 @@ function validateAiEvent(e, text) {
   if (typeof e.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return null;
   const d = new Date(e.date + "T12:00:00");
   if (isNaN(d) || iso(d) !== e.date) return null;          // 2026-02-30 refusé
+  const year = +e.date.slice(0, 4);
+  if (year < 2000 || year > 2100) return null;
   if (e.time != null && (typeof e.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time))) return null;
-  if (e.place != null && typeof e.place !== "string") return null;
-  if (e.subject != null && typeof e.subject !== "string") return null;
+  if (e.place != null && (typeof e.place !== "string" || e.place.length > 300)) return null;
+  if (e.subject != null && (typeof e.subject !== "string" || e.subject.length > 300)) return null;
   if (!AI_CONFIDENCE.includes(e.confidence)) return null;
   return e;
 }
@@ -240,7 +276,7 @@ function aiToCandidate(e, text, index) {
 // Résultat : { events, source: "ai" | "local", error?, dropped? }
 async function extractEventsAI(text, { endpoint, fetchImpl = globalThis.fetch, timeoutMs = 20000 } = {}) {
   const local = error => ({ events: extractEvents(text), source: "local", ...(error ? { error } : {}) });
-  if (!endpoint || typeof fetchImpl !== "function") return local();
+  if (!text.trim() || !endpoint || typeof fetchImpl !== "function") return local();
 
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
   let timer;
@@ -260,7 +296,14 @@ async function extractEventsAI(text, { endpoint, fetchImpl = globalThis.fetch, t
     })();
     const data = await Promise.race([call, timeout]);
     if (!data || !Array.isArray(data.events)) throw new Error("réponse mal formée");
-    const valid = data.events.map(e => validateAiEvent(e, text)).filter(Boolean);
+    const seen = new Set();
+    const valid = data.events.map(e => validateAiEvent(e, text)).filter(e => {
+      if (!e) return false;
+      const key = [e.title, e.date, e.time || "", e.source_sentence].join("|");
+      if (seen.has(key)) return false; // même événement renvoyé plusieurs fois
+      seen.add(key);
+      return true;
+    });
     if (!valid.length) throw new Error("aucun événement valide");
     return {
       events: valid.map((e, i) => aiToCandidate(e, text, i)),
@@ -280,9 +323,14 @@ function verifyEvent(ev, confirmed, pending, today = new Date()) {
   const todayIso = iso(today);
   if (ev.date < todayIso) flags.push({ kind: "past", label: "Past date — please review" });
   if (!ev.time) flags.push({ kind: "allday", label: "No time found — shown as an all-day event" });
-  const dup = confirmed.some(c => c.title.toLowerCase() === ev.title.toLowerCase() && c.date === ev.date);
-  if (dup) flags.push({ kind: "duplicate", label: "Possible duplicate — already confirmed" });
-  const conflict = ev.time && confirmed.concat(pending.filter(p => p.id !== ev.id))
+  // Une annulation du même cours n'est ni un doublon ni un conflit, et une
+  // annulation confirmée ne bloque pas le créneau d'un nouvel événement.
+  const others = confirmed.concat(pending.filter(p => p.id !== ev.id))
+    .filter(c => c.type !== "cancellation");
+  const dup = ev.type !== "cancellation" && others
+    .some(c => c.title.toLowerCase() === ev.title.toLowerCase() && c.date === ev.date);
+  if (dup) flags.push({ kind: "duplicate", label: "Possible duplicate — same title and date as another event" });
+  const conflict = ev.type !== "cancellation" && ev.time && others
     .some(c => c.date === ev.date && c.time === ev.time && c.title.toLowerCase() !== ev.title.toLowerCase());
   if (conflict) flags.push({ kind: "conflict", label: "Schedule conflict — same time as another event" });
   if (ev.confidence === "medium") flags.push({ kind: "ambiguous", label: "Ambiguous relative date — check the suggested date" });
@@ -388,8 +436,16 @@ function buildICS(events) {
     .replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
   const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ClassSignal//ForgeHacks//EN", ...ICS_VTIMEZONE];
-  events.forEach((ev, i) => {
-    lines.push("BEGIN:VEVENT", `UID:classsignal-${i}-${ev.date}@classsignal`, `DTSTAMP:${stamp}`);
+  events.forEach(ev => {
+    // UID stable et propre à l'événement : deux exports différents du même
+    // jour ne doivent pas se remplacer à l'import, et réexporter le même
+    // événement garde le même UID.
+    let hash = 0x811c9dc5;
+    for (const ch of [ev.title, ev.date, ev.time || "", ev.source_sentence || "", ev.author || ""].join("|")) {
+      hash ^= ch.codePointAt(0);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    lines.push("BEGIN:VEVENT", `UID:classsignal-${hash.toString(16)}-${ev.date}@classsignal`, `DTSTAMP:${stamp}`);
     if (ev.time) {
       const s = { date: ev.date.replace(/-/g, ""), time: ev.time.replace(":", "") + "00" };
       const e = addMinutesFixed(ev.date, ev.time, 60);
