@@ -22,17 +22,15 @@ Déployable tel quel sur GitHub Pages / Cloudflare Pages (fichiers statiques).
 1. Coller un bloc de messages WhatsApp (ou « Charger la démo » : 6 messages fictifs).
 2. `extractEvents()` dans `app.js` rend des candidats au schéma
    `{title, date, time, place, subject, source_sentence, confidence}`.
-   Ce soir : parseur local déterministe (dates relatives « lundi prochain »,
+   Parseur local déterministe (dates relatives « lundi prochain »,
    « demain », dates explicites « jeudi 7 janvier », échéances « vendredi 23h59 »,
    annulations, et **corrections d'annonces précédentes** : « lundi 21, pas
    lundi 28 » remplace la date du contrôle déjà détecté).
-   La fonction est isolée pour brancher ensuite une vraie extraction IA
-   rendant le même schéma.
    **Extraction IA** : `extractEventsAI()` appelle un endpoint (proxy côté
    serveur) configuré dans `index.html` via `CLASSSIGNAL_AI_ENDPOINT`.
    Le client ne contient **aucune clé API**. Chaque événement IA est vérifié
    (schéma, date réelle, phrase source présente mot pour mot dans le texte) ;
-   sinon il est rejeté. Si l'endpoint est absent, lent (8 s), en erreur ou
+   sinon il est rejeté. Si l'endpoint est absent, lent (20 s), en erreur ou
    sans événement valide, on repasse sur le parseur local : jamais d'écran vide.
 3. `verifyEvent()` vérifie par le code : date passée, doublon probable,
    conflit de créneau, heure manquante (journée entière signalée),
