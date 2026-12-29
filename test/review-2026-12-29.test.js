@@ -84,3 +84,29 @@ test("ICS UIDs differ across separate exports of the same day and are stable on 
   assert.notEqual(uid(buildICS([e1])), uid(buildICS([e2])));
   assert.equal(uid(buildICS([e1])), uid(buildICS([e1])));
 });
+
+test("the Worker bounds its AI provider call with a timeout signal", async () => {
+  const { readFile } = require("node:fs/promises");
+  const path = require("node:path");
+  const { pathToFileURL } = require("node:url");
+  const source = await readFile(path.resolve(__dirname, "../worker/classsignal-ai-proxy.js"), "utf8");
+  const helperUrl = pathToFileURL(path.resolve(__dirname, "../worker/message-parser.mjs")).href;
+  const worker = (await import("data:text/javascript;base64," +
+    Buffer.from(source.replace('"./message-parser.mjs"', JSON.stringify(helperUrl))).toString("base64"))).default;
+  const originalFetch = globalThis.fetch;
+  let seenSignal = null;
+  globalThis.fetch = async (_url, options) => {
+    seenSignal = options.signal;
+    return { ok: true, json: async () => ({ choices: [{ message: { content: '{"events":[]}' } }] }) };
+  };
+  try {
+    await worker.fetch(new Request("https://classsignal.test/", {
+      method: "POST",
+      headers: { Origin: "https://sudomarc.github.io", "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "[12/22, 19:42] X: Physics test Monday 28 at 10am" }),
+    }), { NVIDIA_API_KEY: "test-key" });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(seenSignal instanceof AbortSignal);
+});

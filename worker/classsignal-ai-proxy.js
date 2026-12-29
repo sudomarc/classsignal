@@ -22,6 +22,9 @@ function cors(origin) {
 async function extractOne(env, system, message) {
   const res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
     method: "POST",
+    // Sans délai maximal, un fournisseur lent bloque la requête jusqu'au
+    // timeout du client ; l'échec retombe alors sur le parseur local.
+    signal: AbortSignal.timeout(15000),
     headers: { Authorization: `Bearer ${env.NVIDIA_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL,
